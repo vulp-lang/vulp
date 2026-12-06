@@ -11,6 +11,7 @@
 
 #include <llvm/ADT/StringSwitch.h>
 #include <llvm/Support/Error.h>
+#include <llvm/Support/raw_ostream.h>
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -78,7 +79,10 @@ std::optional<std::string> receive() {
 }
 
 void send(Object message) {
-    const auto payload = llvm::formatv("{0}", Value(std::move(message))).str();
+    std::string body;
+    llvm::raw_string_ostream stream(body);
+    stream << Value(std::move(message));
+    const auto& payload = stream.str();
     std::cout << "Content-Length: " << payload.size() << "\r\n\r\n" << payload << std::flush;
 }
 
