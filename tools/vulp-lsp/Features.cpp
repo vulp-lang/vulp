@@ -99,7 +99,7 @@ Value Document::prepare_rename(const Binding& binding) const {
 llvm::Expected<Object> Document::rename(const std::string& uri, const Binding& binding,
                                        std::string_view name, bool versioned) const {
     const auto invalid = [](const char* message) {
-        return llvm::createStringError(llvm::inconvertibleErrorCode(), "%s", message);
+        return llvm::createStringError(llvm::inconvertibleErrorCode(), message);
     };
     if (!can_rename()) return invalid("Fix the document's errors before renaming a symbol");
     const auto length = binding_length(binding);
