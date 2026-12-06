@@ -63,6 +63,11 @@ cmake --build build
 - [docs/presentation/vulp_v1.pptx](docs/presentation/vulp_v1.pptx) — slide deck (rebuilt by `docs/presentation/build_deck.py`)
 - [examples/](examples) — runnable programs with sample input and output
 
+## Editor support
+
+- [VS Code extension](editors/vscode) with highlighting, diagnostics, hover, and navigation.
+- [Tree-sitter grammar](tree-sitter-vulp) for editors such as Neovim.
+
 ## Layout
 
 ```text
@@ -71,6 +76,9 @@ runtime/         runtime library linked into JIT runs and executables
 tests/           unit tests, end-to-end programs, compile-error programs, test runner
 examples/        example programs (+ .in / .out)
 docs/            documentation
+tools/vulp-lsp/  stdio language server using the compiler front end
+tree-sitter-vulp/ Tree-sitter grammar and highlight queries
+editors/vscode/  VS Code extension and TextMate grammar
 ```
 
 Vulp was previously planned under the name CPIR; the CPIR concept documents in the parent

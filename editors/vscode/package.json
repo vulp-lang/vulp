@@ -1,0 +1,50 @@
+{
+  "name": "vulp",
+  "displayName": "Vulp",
+  "description": "Syntax highlighting and language support for Vulp",
+  "version": "0.1.0",
+  "publisher": "vulp-lang",
+  "repository": { "type": "git", "url": "https://github.com/vulp-lang/vulp.git", "directory": "editors/vscode" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages"],
+  "extensionKind": ["workspace"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [{
+      "id": "vulp",
+      "aliases": ["Vulp"],
+      "extensions": [".vp"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "vulp",
+      "scopeName": "source.vulp",
+      "path": "./syntaxes/vulp.tmLanguage.json"
+    }],
+    "configuration": {
+      "title": "Vulp",
+      "properties": {
+        "vulp.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to a local vulp-lsp executable. Leave empty to use the bundled server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "node test/run.cjs",
+    "vscode:prepublish": "npm run compile"
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "3.1.0",
+    "typescript": "5.9.3"
+  }
+}

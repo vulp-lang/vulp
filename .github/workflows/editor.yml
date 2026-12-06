@@ -1,0 +1,143 @@
+name: Editor tooling
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/editor.yml'
+      - 'CMakeLists.txt'
+      - 'include/**'
+      - 'src/**'
+      - 'tools/vulp-lsp/**'
+      - 'tree-sitter-vulp/**'
+      - 'editors/vscode/**'
+      - 'examples/**'
+      - 'tests/e2e/**'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested VSIX packages to the VS Code Marketplace
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  grammar:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: tree-sitter-vulp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --global tree-sitter-cli@0.26.9
+      - run: tree-sitter generate --abi 14
+      - run: tree-sitter test
+      - run: tree-sitter parse --quiet ../examples/*.vp ../tests/e2e/*.vp
+      - run: tree-sitter query queries/highlights.scm ../examples/02_fib_dp.vp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tree-sitter-vulp
+          path: |
+            tree-sitter-vulp/src/
+            tree-sitter-vulp/queries/
+            tree-sitter-vulp/tree-sitter.json
+
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: linux-x64
+            cmake_args: -G Ninja
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+            cmake_args: -G Ninja
+          - runner: macos-15-intel
+            target: darwin-x64
+            cmake_args: -G Ninja -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          - runner: macos-15
+            target: darwin-arm64
+            cmake_args: -G Ninja -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          - runner: windows-2022
+            target: win32-x64
+            cmake_args: -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+    runs-on: ${{ matrix.runner }}
+    env:
+      VSIX_TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: llvm/llvm-project
+          ref: llvmorg-18.1.8
+          path: llvm-project
+          sparse-checkout: |
+            llvm
+            cmake
+            third-party
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build static LLVM Support
+        run: |
+          cmake -S llvm-project/llvm -B build-llvm ${{ matrix.cmake_args }} \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DLLVM_TARGETS_TO_BUILD=Native -DLLVM_BUILD_LLVM_DYLIB=OFF -DBUILD_SHARED_LIBS=OFF \
+            -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_TERMINFO=OFF \
+            -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_CURL=OFF
+          cmake --build build-llvm --config Release --target LLVMSupport --parallel 4
+      - name: Build and test the server
+        run: |
+          cmake -S . -B build-editor ${{ matrix.cmake_args }} \
+            -DCMAKE_BUILD_TYPE=Release -DVULP_EDITOR_ONLY=ON \
+            -DVULP_LLVM_DIR="$PWD/build-llvm/lib/cmake/llvm"
+          cmake --build build-editor --config Release --parallel 4
+          ctest --test-dir build-editor -C Release --output-on-failure
+          cmake --install build-editor --config Release --component vulp-editor --prefix editors/vscode
+          cp llvm-project/llvm/LICENSE.TXT editors/vscode/LLVM-LICENSE.txt
+      - name: Package the extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npx --yes @vscode/vsce@4.1.1 package --target "$VSIX_TARGET" --out "vulp-$VSIX_TARGET.vsix"
+      - name: Smoke test the packaged extension
+        working-directory: editors/vscode
+        run: |
+          run_test=(npm test -- "vulp-$VSIX_TARGET.vsix")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a "${run_test[@]}"
+          else
+            "${run_test[@]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vulp-${{ matrix.target }}
+          path: editors/vscode/vulp-${{ matrix.target }}.vsix
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: [grammar, package]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vulp-*
+          merge-multiple: true
+          path: vsix
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath vsix/*.vsix

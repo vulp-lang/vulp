@@ -4,37 +4,37 @@
 #include <unordered_map>
 
 namespace Lexer {
-    namespace {
-        const std::unordered_map<std::string, TokenType>& keywords() {
-            static const std::unordered_map<std::string, TokenType> table = {
-                {"fn", TokenType::FN},
-                {"struct", TokenType::STRUCT},
-                {"if", TokenType::IF},
-                {"elif", TokenType::ELIF},
-                {"else", TokenType::ELSE},
-                {"while", TokenType::WHILE},
-                {"for", TokenType::FOR},
-                {"in", TokenType::IN},
-                {"return", TokenType::RETURN},
-                {"break", TokenType::BREAK},
-                {"continue", TokenType::CONTINUE},
-                {"TC", TokenType::TC},
-                {"read", TokenType::READ},
-                {"print", TokenType::PRINT},
-                {"println", TokenType::PRINTLN},
-                {"true", TokenType::TRUE},
-                {"false", TokenType::FALSE},
-                {"int", TokenType::INT},
-                {"char", TokenType::CHAR},
-                {"bool", TokenType::BOOL},
-                {"float", TokenType::FLOAT},
-                {"string", TokenType::STRING},
-                {"vec", TokenType::VEC},
-                {"map", TokenType::MAP},
-            };
-            return table;
-        }
+    const std::unordered_map<std::string, TokenType>& keywords() {
+        static const std::unordered_map<std::string, TokenType> table = {
+            {"fn", TokenType::FN},
+            {"struct", TokenType::STRUCT},
+            {"if", TokenType::IF},
+            {"elif", TokenType::ELIF},
+            {"else", TokenType::ELSE},
+            {"while", TokenType::WHILE},
+            {"for", TokenType::FOR},
+            {"in", TokenType::IN},
+            {"return", TokenType::RETURN},
+            {"break", TokenType::BREAK},
+            {"continue", TokenType::CONTINUE},
+            {"TC", TokenType::TC},
+            {"read", TokenType::READ},
+            {"print", TokenType::PRINT},
+            {"println", TokenType::PRINTLN},
+            {"true", TokenType::TRUE},
+            {"false", TokenType::FALSE},
+            {"int", TokenType::INT},
+            {"char", TokenType::CHAR},
+            {"bool", TokenType::BOOL},
+            {"float", TokenType::FLOAT},
+            {"string", TokenType::STRING},
+            {"vec", TokenType::VEC},
+            {"map", TokenType::MAP},
+        };
+        return table;
+    }
 
+    namespace {
         bool is_ident_start(const char c) {
             return std::isalpha(static_cast<unsigned char>(c)) || c == '_';
         }
@@ -80,7 +80,7 @@ namespace Lexer {
                 diag.error("lexer", {l, c}, msg);
             }
             void add(const TokenType type, std::string lexeme, const int l, const int c) {
-                tokens.emplace_back(type, std::move(lexeme), l, c);
+                tokens.emplace_back(type, std::move(lexeme), l, c, line == l ? col : 0);
             }
 
             // Decodes one escape sequence after a backslash. Returns false on an unknown escape.

@@ -92,7 +92,6 @@ private:
 
     // purity bookkeeping
     static AST::Expr* place_root(AST::Expr& e);
-    [[nodiscard]] static bool is_place(const AST::Expr& e);
     void note_write(AST::Expr& target);
     void note_io(SourceLoc loc);
 
@@ -125,6 +124,7 @@ private:
 public:
     SemanticAnalyzer(AST::Program& p_program, Diagnostics& p_diag, Sema::TypeContext& p_types);
     bool analyze(); // returns true when there were no errors
+    [[nodiscard]] static bool is_place(const AST::Expr& e);
     [[nodiscard]] bool has_errors() const { return error_count > 0; }
     Sema::ProgramInfo& program_info() { return info; }
 };

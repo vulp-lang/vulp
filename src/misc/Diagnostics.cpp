@@ -15,8 +15,9 @@ Diagnostics::Diagnostics(std::string p_filename, const std::string& source) : fi
     lines.push_back(cur);
 }
 
-void Diagnostics::error(const std::string& stage, const SourceLoc loc, const std::string& message) {
-    diags.push_back({stage, loc, message});
+void Diagnostics::error(const std::string& stage, const SourceLoc loc, const std::string& message,
+                        std::optional<SourceLoc> missing_semicolon) {
+    diags.push_back({stage, loc, message, missing_semicolon});
 }
 
 std::string Diagnostics::format_one(const Diagnostic& d) const {

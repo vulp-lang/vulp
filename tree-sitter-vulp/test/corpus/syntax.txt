@@ -1,0 +1,71 @@
+==================
+Contextual dp modifier
+==================
+
+int dp = 0;
+dp += 1;
+dp fn fib(int n) -> int { return n; }
+
+---
+
+(source_file
+  (declaration
+    type: (primitive_type)
+    (declarator name: (identifier) value: (integer)))
+  (expression_statement
+    (assignment left: (identifier) right: (integer)))
+  (function_definition
+    modifier: (memo_modifier)
+    name: (identifier)
+    parameters: (parameters
+      (parameter type: (primitive_type) name: (identifier)))
+    return_type: (primitive_type)
+    body: (block (return_statement (identifier)))))
+
+==================
+Named array declarations and indexing
+==================
+
+Point[n] points;
+points[0].x = 1;
+
+---
+
+(source_file
+  (declaration
+    type: (array_type
+      element: (named_type (identifier))
+      (sized_dimension size: (identifier)))
+    (declarator name: (identifier)))
+  (expression_statement
+    (assignment
+      left: (field_expression
+        object: (index object: (identifier) index: (integer))
+        field: (identifier))
+      right: (integer))))
+
+==================
+Ranges, nested types and bitwise precedence
+==================
+
+map<string, vec<int>> data;
+TC: {
+    for i in [0..10]: if i & 1 == 0: println(i);
+}
+
+---
+
+(source_file
+  (declaration
+    type: (map_type key: (primitive_type) value: (vec_type element: (primitive_type)))
+    (declarator name: (identifier)))
+  (testcase_statement
+    body: (block
+      (for_in_statement
+        name: (identifier)
+        iterable: (range start: (integer) end: (integer))
+        body: (if_statement
+          condition: (binary_expression
+            left: (binary_expression left: (identifier) right: (integer))
+            right: (integer))
+          body: (print_statement (arguments (identifier))))))))

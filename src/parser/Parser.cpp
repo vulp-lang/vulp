@@ -4,6 +4,13 @@
 
 using namespace AST;
 
+namespace {
+    SourceLoc token_end(const Token& token) {
+        return {token.line, token.end_column >= token.column ? token.end_column
+            : token.column + static_cast<int>(token.lexeme.size())};
+    }
+}
+
 Parser::NestingGuard::NestingGuard(Parser& p, const SourceLoc loc) : parser(p) {
     if (parser.nesting >= MAX_NESTING) {
         throw ParseException(loc, "program is nested too deeply (more than "
@@ -12,7 +19,8 @@ Parser::NestingGuard::NestingGuard(Parser& p, const SourceLoc loc) : parser(p) {
     parser.nesting++;
 }
 
-Parser::Parser(std::vector<Token> p_tokens, Diagnostics& p_diag) : tokens(std::move(p_tokens)), diag(p_diag) {
+Parser::Parser(std::vector<Token> p_tokens, Diagnostics& p_diag, bool p_editor_recovery)
+    : tokens(std::move(p_tokens)), diag(p_diag), editor_recovery(p_editor_recovery) {
     if (tokens.empty() || tokens.back().type != TokenType::END_OF_FILE) {
         const int line = tokens.empty() ? 1 : tokens.back().line;
         tokens.emplace_back(TokenType::END_OF_FILE, "", line, 1);
@@ -105,6 +113,24 @@ const Token& Parser::consume(const TokenType type, const std::string& msg) {
     fail_expected(msg);
 }
 
+void Parser::consume_statement_end(const std::string& msg, bool complete) {
+    if (match(TokenType::SEMICOLON)) return;
+    const auto next = peek().type;
+    const auto& previous = previous_token();
+    const auto end = token_end(previous);
+    if (editor_recovery && (is_at_end() || next == TokenType::RIGHT_CURLY_BRACKET ||
+        peek().line > end.line || starts_declaration() || next == TokenType::READ ||
+        next == TokenType::PRINT || next == TokenType::PRINTLN || next == TokenType::RETURN ||
+        next == TokenType::FN || next == TokenType::STRUCT || next == TokenType::IF ||
+        next == TokenType::ELIF || next == TokenType::ELSE || next == TokenType::WHILE ||
+        next == TokenType::FOR || next == TokenType::TC || next == TokenType::BREAK ||
+        next == TokenType::CONTINUE)) {
+        if (complete) report(ParseException(end, msg, end));
+        return;
+    }
+    fail_expected(msg);
+}
+
 // Consumes one '>' closing a generic argument list. A '>>' token (as in vec<vec<int>>) is split.
 void Parser::consume_closing_angle() {
     if (match(TokenType::GREATER)) return;
@@ -120,7 +146,7 @@ void Parser::consume_closing_angle() {
 
 void Parser::report(const ParseException& e) {
     error_count++;
-    diag.error("parser", e.loc, e.what());
+    diag.error("parser", e.loc, e.what(), e.missing_semicolon);
 }
 
 // Skip to a plausible statement boundary: after a ';', or before a '}' or a statement keyword.
@@ -206,16 +232,21 @@ std::pair<int, int> Parser::infix_bp(const TokenType type) {
     }
 }
 
-std::vector<ExprPtr> Parser::parse_call_args() {
+std::vector<ExprPtr> Parser::parse_call_args(const std::string& closing_error) {
     // '(' already consumed
     std::vector<ExprPtr> args;
+    const auto at_boundary = [&] {
+        return editor_recovery && (is_at_end() || check(TokenType::SEMICOLON) ||
+                                   check(TokenType::RIGHT_CURLY_BRACKET));
+    };
     if (!check(TokenType::RIGHT_PAREN)) {
-        while (true) {
+        while (!at_boundary()) {
             args.push_back(parse_expr(0));
             if (!match(TokenType::COMMA)) break;
         }
     }
-    consume(TokenType::RIGHT_PAREN, "expected ')' to close the argument list");
+    if (at_boundary()) report(ParseException(peek().loc(), closing_error));
+    else consume(TokenType::RIGHT_PAREN, closing_error);
     return args;
 }
 
@@ -311,6 +342,13 @@ ExprPtr Parser::parse_expr(const int min_bp) {
             continue;
         }
         if (match(TokenType::DOT)) {
+            const Token dot = previous_token();
+            if (editor_recovery && !check(TokenType::IDENTIFIER)) {
+                const auto end = token_end(dot);
+                report(ParseException(end, "expected a field or method name after '.'"));
+                lhs = make_expr(FieldExpr{std::move(lhs), "", -1, dot.loc()}, end);
+                continue;
+            }
             const Token& name = consume(TokenType::IDENTIFIER, "expected a field or method name after '.'");
             const std::string member = name.lexeme;
             const SourceLoc member_loc = name.loc();
@@ -318,10 +356,11 @@ ExprPtr Parser::parse_expr(const int min_bp) {
                 MethodCallExpr call;
                 call.base = std::move(lhs);
                 call.method = member;
+                call.dot_loc = dot.loc();
                 call.args = parse_call_args();
                 lhs = make_expr(std::move(call), member_loc);
             } else {
-                lhs = make_expr(FieldExpr{std::move(lhs), member, -1}, member_loc);
+                lhs = make_expr(FieldExpr{std::move(lhs), member, -1, dot.loc()}, member_loc);
             }
             continue;
         }
@@ -353,8 +392,12 @@ bool Parser::starts_declaration() const {
     const TokenType t = peek().type;
     if (is_type_keyword(t)) return !check_next(TokenType::LEFT_PAREN); // `int(x)` is a cast
     if (t == TokenType::IDENTIFIER) {
-        if (check_next(TokenType::IDENTIFIER)) return true; // `Point p` (or an unknown type name)
-        if (struct_names.contains(peek().lexeme) && check_next(TokenType::LEFT_SQUARE_BRACKET)) return true;
+        const bool known_type = struct_names.contains(peek().lexeme);
+        if (check_next(TokenType::IDENTIFIER)) {
+            // While editing, preserve an unfinished name on the preceding line.
+            return !editor_recovery || known_type || peek().line == peek(1).line;
+        }
+        if (known_type && check_next(TokenType::LEFT_SQUARE_BRACKET)) return true;
     }
     return false;
 }
@@ -441,9 +484,16 @@ TypeSpec Parser::parse_type(const bool allow_sizes, const bool allow_ref) {
 /*** statements ***/
 
 StmtPtr Parser::parse_statement() {
+    auto stmt = parse_statement_impl();
+    if (stmt && stmt->end_loc.line == 0) stmt->end_loc = token_end(previous_token());
+    return stmt;
+}
+
+StmtPtr Parser::parse_statement_impl() {
     const Token tok = peek();
     const SourceLoc loc = tok.loc();
     const NestingGuard guard(*this, loc);
+    const int starting_errors = error_count;
 
     switch (tok.type) {
         case TokenType::LEFT_CURLY_BRACKET:
@@ -504,7 +554,7 @@ StmtPtr Parser::parse_statement() {
         ExprPtr expr = parse_expr(0);
         result = make_stmt(ExprStmt{std::move(expr)}, loc);
     }
-    consume(TokenType::SEMICOLON, "expected ';' after statement");
+    consume_statement_end("expected ';' after statement", error_count == starting_errors);
     return result;
 }
 
@@ -520,9 +570,19 @@ StmtPtr Parser::parse_block_after_brace(const SourceLoc loc) {
             if (current == start) advance();
         }
     }
-    if (is_at_end()) throw ParseException(loc, "unclosed '{' (missing '}')");
-    advance(); // '}'
-    return make_stmt(std::move(block), loc);
+    if (is_at_end()) {
+        const ParseException unclosed(loc, "unclosed '{' (missing '}')");
+        if (!editor_recovery) throw unclosed;
+        report(unclosed);
+        block.closed = false;
+        auto stmt = make_stmt(std::move(block), loc);
+        stmt->end_loc = peek().loc();
+        return stmt;
+    }
+    const auto end = token_end(advance());
+    auto stmt = make_stmt(std::move(block), loc);
+    stmt->end_loc = end;
+    return stmt;
 }
 
 StmtPtr Parser::parse_block_required(const std::string& what) {
@@ -536,7 +596,10 @@ StmtPtr Parser::parse_body(const std::string& construct) {
     consume(TokenType::COLON, "expected ':' after " + construct);
     const SourceLoc loc = peek().loc();
     StmtPtr body = parse_statement();
-    if (!body) body = make_stmt(BlockStmt{}, loc); // `while x: ;`
+    if (!body) {
+        body = make_stmt(BlockStmt{}, loc); // `while x: ;`
+        body->end_loc = token_end(previous_token());
+    }
     if (std::holds_alternative<FnDecl>(body->node) || std::holds_alternative<StructDecl>(body->node)) {
         throw ParseException(loc, "functions and structs can only be declared at the top level");
     }
@@ -558,6 +621,7 @@ StmtPtr Parser::parse_var_decl(const bool from_read) {
             advance();
             d.init = parse_expr(0);
         }
+        d.end_loc = token_end(previous_token());
         decl.decls.push_back(std::move(d));
         if (!match(TokenType::COMMA)) break;
     }
@@ -568,13 +632,7 @@ StmtPtr Parser::parse_read() {
     const SourceLoc loc = previous_token().loc();
     consume(TokenType::LEFT_PAREN, "expected '(' after read");
     ReadStmt read;
-    if (!check(TokenType::RIGHT_PAREN)) {
-        while (true) {
-            read.targets.push_back(parse_expr(0));
-            if (!match(TokenType::COMMA)) break;
-        }
-    }
-    consume(TokenType::RIGHT_PAREN, "expected ')' to close read(...)");
+    read.targets = parse_call_args("expected ')' to close read(...)");
     if (read.targets.empty()) throw ParseException(loc, "read() needs at least one target");
     return make_stmt(std::move(read), loc);
 }
@@ -584,13 +642,7 @@ StmtPtr Parser::parse_print(const bool newline) {
     consume(TokenType::LEFT_PAREN, newline ? "expected '(' after println" : "expected '(' after print");
     PrintStmt print;
     print.newline = newline;
-    if (!check(TokenType::RIGHT_PAREN)) {
-        while (true) {
-            print.args.push_back(parse_expr(0));
-            if (!match(TokenType::COMMA)) break;
-        }
-    }
-    consume(TokenType::RIGHT_PAREN, "expected ')' to close the print arguments");
+    print.args = parse_call_args("expected ')' to close the print arguments");
     return make_stmt(std::move(print), loc);
 }
 
@@ -605,7 +657,10 @@ StmtPtr Parser::parse_if() {
     } else if (match(TokenType::ELSE)) {
         else_branch = parse_body("else");
     }
-    return make_stmt(IfStmt{std::move(cond), std::move(then_branch), std::move(else_branch)}, loc);
+    const auto end = else_branch ? else_branch->end_loc : then_branch->end_loc;
+    auto stmt = make_stmt(IfStmt{std::move(cond), std::move(then_branch), std::move(else_branch)}, loc);
+    stmt->end_loc = end;
+    return stmt;
 }
 
 StmtPtr Parser::parse_while() {
@@ -656,14 +711,17 @@ StmtPtr Parser::parse_tc() {
 StmtPtr Parser::parse_return() {
     const SourceLoc loc = previous_token().loc();
     ExprPtr value;
-    if (!check(TokenType::SEMICOLON)) value = parse_expr(0);
+    const bool missing_terminator = editor_recovery && (is_at_end() || check(TokenType::RIGHT_CURLY_BRACKET));
+    if (!check(TokenType::SEMICOLON) && !missing_terminator) value = parse_expr(0);
     return make_stmt(ReturnStmt{std::move(value)}, loc);
 }
 
 StmtPtr Parser::parse_fn(const bool is_dp, const SourceLoc loc) {
     FnDecl fn;
     fn.is_dp = is_dp;
-    fn.name = consume(TokenType::IDENTIFIER, "expected a function name").lexeme;
+    const Token& name = consume(TokenType::IDENTIFIER, "expected a function name");
+    fn.name = name.lexeme;
+    fn.name_loc = name.loc();
     consume(TokenType::LEFT_PAREN, "expected '(' after the function name");
     if (!check(TokenType::RIGHT_PAREN)) {
         while (true) {
@@ -685,7 +743,9 @@ StmtPtr Parser::parse_fn(const bool is_dp, const SourceLoc loc) {
 StmtPtr Parser::parse_struct() {
     const SourceLoc loc = previous_token().loc();
     StructDecl st;
-    st.name = consume(TokenType::IDENTIFIER, "expected a struct name").lexeme;
+    const Token& name = consume(TokenType::IDENTIFIER, "expected a struct name");
+    st.name = name.lexeme;
+    st.name_loc = name.loc();
     consume(TokenType::LEFT_CURLY_BRACKET, "expected '{' after the struct name");
     while (!check(TokenType::RIGHT_CURLY_BRACKET) && !is_at_end()) {
         // `int x, y;` declares two fields of the same type
@@ -695,7 +755,7 @@ StmtPtr Parser::parse_struct() {
             st.fields.push_back(StructField{clone_type_spec(type), name.lexeme, name.loc()});
             if (!match(TokenType::COMMA)) break;
         }
-        consume(TokenType::SEMICOLON, "expected ';' after the struct field");
+        consume_statement_end("expected ';' after the struct field");
     }
     consume(TokenType::RIGHT_CURLY_BRACKET, "expected '}' to close the struct");
     return make_stmt(std::move(st), loc);

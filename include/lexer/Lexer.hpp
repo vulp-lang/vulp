@@ -2,11 +2,14 @@
 #define VULP_LEXER_HPP
 
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include "lexer/Token.hpp"
 #include "misc/Diagnostics.hpp"
 
 namespace Lexer {
+    const std::unordered_map<std::string, TokenType>& keywords();
+
     // Tokenizes the whole source. Errors are reported to `diag`; lexing continues after an
     // error so that several problems can be reported at once. The result always ends with
     // an END_OF_FILE token.

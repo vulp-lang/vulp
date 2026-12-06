@@ -13,7 +13,9 @@
 class ParseException : public std::runtime_error {
 public:
     SourceLoc loc;
-    ParseException(const SourceLoc l, const std::string& msg) : std::runtime_error(msg), loc(l) {}
+    std::optional<SourceLoc> missing_semicolon;
+    ParseException(const SourceLoc l, const std::string& msg, std::optional<SourceLoc> fix = {})
+        : std::runtime_error(msg), loc(l), missing_semicolon(fix) {}
 };
 
 class Parser {
@@ -21,6 +23,7 @@ private:
     std::vector<Token> tokens;
     size_t current = 0;
     Diagnostics& diag;
+    bool editor_recovery;
     std::set<std::string> struct_names; // pre-scanned so `Point p;` parses as a declaration
     AST::Program program;
     int error_count = 0;
@@ -45,6 +48,7 @@ private:
     bool match(std::initializer_list<TokenType> types);
     bool match(TokenType type);
     const Token& consume(TokenType type, const std::string& msg);
+    void consume_statement_end(const std::string& msg, bool complete = true);
     void consume_closing_angle();
     [[noreturn]] void fail(const std::string& msg) const;
     [[noreturn]] void fail_expected(const std::string& msg) const;
@@ -56,7 +60,7 @@ private:
     static std::pair<int, int> infix_bp(TokenType type);
     AST::ExprPtr parse_expr(int min_bp = 0);
     AST::ExprPtr parse_primary();
-    std::vector<AST::ExprPtr> parse_call_args();
+    std::vector<AST::ExprPtr> parse_call_args(const std::string& closing_error = "expected ')' to close the argument list");
 
     // types
     [[nodiscard]] bool starts_declaration() const;
@@ -66,6 +70,7 @@ private:
 
     // statements
     AST::StmtPtr parse_statement();
+    AST::StmtPtr parse_statement_impl();
     AST::StmtPtr parse_block_after_brace(SourceLoc loc);
     AST::StmtPtr parse_block_required(const std::string& what);
     AST::StmtPtr parse_var_decl(bool from_read);
@@ -81,7 +86,7 @@ private:
     AST::StmtPtr parse_body(const std::string& construct);
 
 public:
-    Parser(std::vector<Token> p_tokens, Diagnostics& p_diag);
+    Parser(std::vector<Token> p_tokens, Diagnostics& p_diag, bool p_editor_recovery = false);
     void parse();
     [[nodiscard]] bool has_errors() const { return error_count > 0; }
     AST::Program take_program();
