@@ -125,6 +125,7 @@ namespace AST {
         ExprPtr base;
         std::string field;
         int field_index = -1; // resolved by sema
+        SourceLoc dot_loc;
     };
 
     enum class Method { None, Len, Push, Pop, Back, Clear, Has, Erase, Sort };
@@ -134,6 +135,7 @@ namespace AST {
         std::string method;
         std::vector<ExprPtr> args;
         Method resolved = Method::None;
+        SourceLoc dot_loc;
     };
 
     using ExprNode = std::variant<IntLit, FloatLit, CharLit, StringLit, BoolLit, ArrayLit, RangeLit, NameExpr,
@@ -156,13 +158,14 @@ namespace AST {
 
     struct ExprStmt { ExprPtr expr; };
 
-    struct BlockStmt { std::vector<StmtPtr> stmts; };
+    struct BlockStmt { std::vector<StmtPtr> stmts; bool closed = true; };
 
     struct Declarator {
         std::string name;
         SourceLoc loc;
         ExprPtr init;                 // may be null
         Sema::VarInfo* var = nullptr; // filled by sema
+        SourceLoc end_loc;
     };
 
     // `T a = 1, b;`  or, when `from_read` is set, `read T a, b;`
@@ -227,6 +230,7 @@ namespace AST {
         std::optional<TypeSpec> ret; // empty -> returns nothing
         StmtPtr body;                // BlockStmt
         Sema::FnInfo* info = nullptr;
+        SourceLoc name_loc;
     };
 
     struct StructField {
@@ -239,6 +243,7 @@ namespace AST {
         std::string name;
         std::vector<StructField> fields;
         Sema::StructInfo* info = nullptr;
+        SourceLoc name_loc;
     };
 
     using StmtNode = std::variant<ExprStmt, BlockStmt, VarDeclStmt, ReadStmt, PrintStmt, IfStmt, WhileStmt, ForInStmt,
@@ -247,11 +252,12 @@ namespace AST {
     struct Stmt {
         StmtNode node;
         SourceLoc loc;
+        SourceLoc end_loc;
     };
 
     template<class T>
     StmtPtr make_stmt(T&& node, const SourceLoc loc) {
-        return std::make_unique<Stmt>(Stmt{std::forward<T>(node), loc});
+        return std::make_unique<Stmt>(Stmt{std::forward<T>(node), loc, {}});
     }
 
     struct Program {

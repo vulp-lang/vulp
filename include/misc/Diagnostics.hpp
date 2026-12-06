@@ -1,6 +1,7 @@
 #ifndef VULP_DIAGNOSTICS_HPP
 #define VULP_DIAGNOSTICS_HPP
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@ struct Diagnostic {
     std::string stage;   // "lexer", "parser", "semantic"
     SourceLoc loc;
     std::string message;
+    std::optional<SourceLoc> missing_semicolon;
 };
 
 // Collects errors from every compiler stage and renders them with a source snippet:
@@ -30,7 +32,8 @@ private:
 public:
     Diagnostics(std::string p_filename, const std::string& source);
 
-    void error(const std::string& stage, SourceLoc loc, const std::string& message);
+    void error(const std::string& stage, SourceLoc loc, const std::string& message,
+               std::optional<SourceLoc> missing_semicolon = {});
     [[nodiscard]] bool has_errors() const { return !diags.empty(); }
     [[nodiscard]] size_t count() const { return diags.size(); }
     [[nodiscard]] const std::vector<Diagnostic>& all() const { return diags; }

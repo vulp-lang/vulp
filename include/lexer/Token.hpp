@@ -13,9 +13,10 @@ public:
     // string body, or the decoded char. For everything else it is the source spelling.
     std::string lexeme;
     int line, column;
+    int end_column; // exclusive byte column in the original source
 
-    Token(const TokenType type, std::string lexeme, const int line, const int column)
-        : type(type), lexeme(std::move(lexeme)), line(line), column(column) {}
+    Token(const TokenType type, std::string lexeme, const int line, const int column, const int end_column = 0)
+        : type(type), lexeme(std::move(lexeme)), line(line), column(column), end_column(end_column) {}
 
     [[nodiscard]] SourceLoc loc() const { return {line, column}; }
 
