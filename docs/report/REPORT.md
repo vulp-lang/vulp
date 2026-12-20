@@ -1,5 +1,7 @@
 # Vulp V1: a language and compiler for competitive programming
 
+> Subsequent implementation: Vulp now includes typed priority queues and integer math built-ins. See the [Dijkstra comparison](bench/dijkstra/README.md) for the current source and new measurements. The report below describes the original V1 benchmark campaign.
+
 **Project report** · Vibhaas · October 2026 · [github.com/vulp-lang/vulp](https://github.com/vulp-lang/vulp)
 
 The formal Phase 1 Review 2 report is available as a [PDF](phase1_review2/report.pdf),

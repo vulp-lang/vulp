@@ -28,7 +28,8 @@ TC: {                            # read t, run the block t times
 - Integers of any width `i1`…`i256` / `u1`…`u256`, rounded up to 8/16/32/64/128/256 bits,
   and range integers `int<lo..hi>` whose width is chosen from the range.
 - `int` (64-bit), `char`, `bool`, `float`, `string`, fixed arrays `T[n]` / `T[n][m]`,
-  `vec<T>`, ordered `map<K,V>`, `struct`s, range arrays `[1..10]` (inclusive).
+  `vec<T>`, ordered `map<K,V>`, min-heaps `pq<P>` / `pq<P,V>`, `struct`s, range arrays `[1..10]` (inclusive).
+- Integer math built-ins `gcd`, `lcm`, `isqrt` and `modpow` for signed and unsigned widths through 256 bits.
 - `if` / `elif` / `else`, `while`, C-style `for ( ; ; ):` and `for x in ...:`, `break`,
   `continue`.
 - Functions with by-value or `&` reference parameters, recursion on a 1 GiB stack.

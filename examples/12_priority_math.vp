@@ -1,0 +1,14 @@
+# Schedule jobs by smallest priority, with separate payloads.
+pq<int, string> jobs;
+jobs.push(20, "cleanup");
+jobs.push(5, "download");
+jobs.push(10, "compile");
+while !jobs.empty(): {
+    println(jobs.priority(), " ", jobs.pop());
+}
+
+# Number theory primitives, including arithmetic beyond 64 bits.
+println(gcd(84, 30), " ", lcm(21, 6));
+u256 n = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+println(isqrt(n));
+println(modpow(2, 100, 1000000007));

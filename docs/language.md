@@ -29,7 +29,7 @@ introduction see [tutorial.md](tutorial.md).
 - Statements end with `;`. Blocks are `{ ... }`.
 - Identifiers: letters, digits and `_`, not starting with a digit. Names are case sensitive.
 - Keywords: `fn struct if elif else while for in return break continue TC read print println true false`
-  and the type names `int char bool float string vec map`. `dp` is special only directly
+  and the type names `int char bool float string vec map pq`. `dp` is special only directly
   in front of `fn`, so `dp` is still a normal variable name (`int[n] dp;` works).
 - `iN` / `uN` with `1 <= N <= 256` (`i8`, `i21`, `u64`, `i256`, ...) are type names.
 
@@ -80,6 +80,7 @@ println(add(n, n));
 | `T[]` | fixed-length array (length chosen at runtime) | heap buffer |
 | `vec<T>` | growable array | heap buffer |
 | `map<K, V>` | ordered map | balanced tree |
+| `pq<P>`, `pq<P,V>` | min-heap with integer priorities | growable binary heap |
 | `Name` | a `struct` | fields in order |
 
 ### Integer width rounding
@@ -116,6 +117,7 @@ vec<int>[n + 1] adj;           # array of n+1 empty vecs (adjacency list)
 int[] b = [3, 1, 4];           # length from the initialiser
 string s;                      # ""
 map<string, int> freq;         # empty map
+pq<int, string> jobs;          # empty priority queue
 ```
 
 - A variable without an initialiser starts at zero / false / empty. This also happens each
@@ -216,7 +218,7 @@ for x in arr: { ... }                  # arrays, vecs, strings (chars), maps (so
 ## Functions
 
 ```text
-fn gcd(int a, int b) -> int {
+fn gcd_manual(int a, int b) -> int {
     while b != 0: { int t = a % b; a = b; b = t; }
     return a;
 }
@@ -332,6 +334,47 @@ of input, or an integer that does not fit the type it is read into, is a runtime
 - Map keys may be integers up to 64 bits, chars, bools or strings. Values can be anything,
   including vecs and other maps (`map<int, vec<int>> g; g[u].push(v);`).
 
+### Priority queues
+
+A `pq<P>` holds integers of type `P`. A `pq<P, V>` holds an integer priority of type `P` and
+a separate payload of any value type `V`, including containers and structs. Priorities support
+all signed and unsigned integer widths (8, 16, 32, 64, 128 and 256 bits), including `int` and
+range integers. Each new queue is empty.
+
+| Operation | `pq<P>` | `pq<P,V>` |
+|---|---|---|
+| `q.push(p)` / `q.push(p, v)` | insert `p` | insert `p` with payload `v` |
+| `q.top()` | copy smallest integer | copy payload at smallest priority |
+| `q.priority()` | smallest integer | smallest priority |
+| `q.pop()` | remove and return smallest integer | remove and return its payload |
+| `q.len()` | number of entries (`int`) | number of entries (`int`) |
+| `q.empty()` | whether empty (`bool`) | whether empty (`bool`) |
+
+Ordering is ascending according to the priority's signedness and full width. Duplicates
+are preserved. Entries with equal priorities may be returned in any order, and payloads
+never participate in comparison. Consecutive `priority()` and `top()` or `pop()` refer
+to the same root while the queue is unchanged.
+
+```text
+pq<int, int> frontier;
+frontier.push(10, 4);
+frontier.push(3, 7);
+while !frontier.empty(): {
+    int distance = frontier.priority();
+    int vertex = frontier.pop();
+    println(distance, " ", vertex);
+}
+```
+
+Push and pop take O(log n) heap operations (push is amortised over buffer growth);
+length, empty and priority take O(1). Copying or moving a payload may add a cost
+proportional to its size. Queue assignment and by-value passing deep-copy entries.
+Push copies borrowed payloads into the queue, top returns an independent copy, and pop
+transfers ownership. Mutation requires a variable or other writable place; read-only
+methods also work on temporary queues. Empty top, pop or priority calls produce a
+runtime error, including with `--no-checks`. Queues have no indexing, iteration,
+sorting, custom comparators, or whole-queue read/print operations.
+
 ## Structs
 
 ```text
@@ -354,7 +397,7 @@ A struct may not contain itself by value (directly or through other structs).
 
 Every value in Vulp behaves like a value: assigning, passing to a parameter, returning,
 pushing into a vec, storing in a map, or binding a `for` variable makes an **independent
-deep copy** — including all nested vecs, strings and maps:
+deep copy** — including all nested vecs, strings, maps and priority queues:
 
 ```text
 vec<int> a = [1, 2];
@@ -423,12 +466,38 @@ lists); `for x in f():` walks a private copy.
 | `min(a, b, ...)`, `max(a, b, ...)` | smallest / largest of two or more numbers; arguments of one type keep it, mixed types follow the arithmetic rules (so `max(a, b)` agrees with `a < b`) |
 | `abs(x)` | absolute value of an integer or float |
 | `exit(code)` | flush output and stop the program with the given exit code |
+| `gcd(a, b)` | nonnegative greatest common divisor of magnitudes |
+| `lcm(a, b)` | nonnegative least common multiple of magnitudes |
+| `isqrt(n)` | exact integer square root, rounded down |
+| `modpow(base, exponent, modulus)` | modular exponentiation, returning a residue in `[0, modulus)` |
+
+The four integer math built-ins accept signed and unsigned integers of every supported width.
+Like other built-ins, their function names are reserved and cannot be redefined.
+All nonliteral arguments to a call must have the same integer type, which is also the return
+type. Integer literals adapt if they fit; calls containing only literals use their widest
+inferred integer type (unsigned wins ties). Use explicit integer casts for mixed types.
+Chars, bools and floats are rejected.
+
+- `gcd(0, 0) = 0`, and `gcd(a, 0) = |a|`. Negative arguments are supported, including
+  the signed minimum when the result fits.
+- `lcm(a, 0) = lcm(0, b) = 0`. Otherwise the result is `|a / gcd(a,b) * b|` computed
+  with exact overflow detection. Both gcd and lcm raise a runtime error if their nonnegative
+  result exceeds the return type's maximum.
+- `isqrt(0) = 0`; a negative argument raises a runtime error. No floating-point conversion
+  is involved.
+- `modpow` requires a nonnegative exponent and positive modulus. Negative signed bases
+  are reduced to a nonnegative residue. An exponent of zero returns `1 mod modulus`,
+  including `modpow(0, 0, m)`; modulus 1 always gives zero for valid arguments.
+  Modular multiplication is exact even when the unreduced product exceeds 256 bits.
+
+Domain and overflow errors remain enabled with `--no-checks`. These functions are pure and
+may be used in `dp fn` bodies.
 
 ## Runtime behaviour
 
 - The program runs on a 1 GiB stack, so recursion a million levels deep is fine.
 - Runtime errors (index out of bounds, division by zero, `pop()`/`back()` on an empty
-  container, reading past the end of input or an input integer that does not fit its type)
+  container, invalid integer math arguments or results, reading past the end of input or an input integer that does not fit its type)
   flush the output written so far, print `vulp runtime error (line N): ...` on stderr and
   exit with code 1.
 - `vulpc --no-checks` removes the bounds and division-by-zero checks for maximum speed

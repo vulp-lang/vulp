@@ -73,6 +73,7 @@ typed AST is lowered straight to LLVM IR.
 | `char` / `bool` / `float` | `i8` / `i1` / `double` |
 | `string`, `vec<T>`, `T[]` | `%vulp.vec = { ptr data, i64 len, i64 cap }` |
 | `map<K,V>` | `ptr` to a runtime map (null = empty) |
+| `pq<P>`, `pq<P,V>` | `%vulp.vec` holding integer priorities or LLVM `{ P, V }` entries |
 | `struct S` | `%S.S = { fields }` |
 
 All-zero bytes are a valid value of every type, so zero-initialised globals, `calloc`ed
@@ -149,6 +150,15 @@ ORC JIT resolves the symbols through `DynamicLibrarySearchGenerator`) and built 
 - Sequences: allocation, amortised push, clone, string concat/append/compare, `sort` by
   element kind.
 - Maps: `std::map` keyed by `int64_t`, `uint64_t` or `std::string`, values in zeroed blocks.
+- Priority queues: contiguous binary min-heaps reuse sequence allocation. LLVM supplies
+  the entry stride from its target data layout and the priority width and signedness.
+  The runtime sifts entries by moving bytes. Generated copy/free helpers recursively
+  manage payload ownership; pop transfers the root payload to the caller.
+- Integer math: operands and results cross the C ABI by pointer with explicit width and
+  signedness. Native unsigned arithmetic handles up to 64 bits, with 128-bit modular
+  products. Wider integer operations reuse the runtime's four-limb representation,
+  with exact division, restoring square root, checked lcm and overflow-safe modular
+  addition/doubling.
 - Memo tables: open addressing with linear probing over fixed-size byte keys; entries carry
   a generation tag, so clearing a table (once per `TC:` iteration) is O(1).
 - Floats are formatted with `std::to_chars` (shortest round-trip digits), then laid out in

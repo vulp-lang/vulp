@@ -219,9 +219,9 @@ Inside `TC:`, `continue` skips to the next testcase.
 ## 8. Functions and `dp fn`
 
 ```text
-fn gcd(int a, int b) -> int {
+fn gcd_manual(int a, int b) -> int {
     if b == 0: return a;
-    return gcd(b, a % b);
+    return gcd_manual(b, a % b);
 }
 
 fn greet(string who) {               # no `->`: the function returns nothing
@@ -310,6 +310,28 @@ Array indexes are checked; `a[5]` on a 5-element array stops the program with
 See `examples/05_graph_bfs.vp` (BFS with `vec<int>[n+1]`), `examples/06_knapsack.vp`
 (a 2-D table) and `examples/07_word_count.vp` (a map).
 
+A min-heap is useful for Dijkstra, scheduling and best-first search. Use `pq<int>` for
+integers or `pq<int, string>` for priorities with separate values.
+
+```text
+pq<int, string> jobs;
+jobs.push(12, "cleanup");
+jobs.push(3, "compile");
+while !jobs.empty(): println(jobs.priority(), " ", jobs.pop());
+# 3 compile
+# 12 cleanup
+
+println(gcd(12, 18));          # 6
+println(lcm(12, 18));          # 36
+println(isqrt(80));            # 8
+println(modpow(2, 100, 1000000007)); # 976371285
+```
+
+Each heap preserves duplicates and uses ascending integer priorities. `top()` peeks at the
+value and `pop()` removes it. See [the language reference](language.md#priority-queues)
+for queue semantics and [integer built-ins](language.md#builtins) for the math functions.
+Run `examples/12_priority_math.vp` for a combined example.
+
 ## 10. Structs and value semantics
 
 ```text
@@ -320,7 +342,7 @@ q.x = 100;
 println(p, " | ", q); # 3 4 | 100 4
 ```
 
-All Vulp values behave like values: assigning or passing a vec, string, map or struct makes
+All Vulp values behave like values: assigning or passing a vec, string, map, priority queue or struct makes
 an independent copy (deep, including nested containers). Because nothing is shared, Vulp also
 frees memory automatically — an overwritten value, a loop-local container, a function's
 locals — so copying inside loops does not make memory grow. To change the caller's variable

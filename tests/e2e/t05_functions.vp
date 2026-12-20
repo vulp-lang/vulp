@@ -5,7 +5,7 @@ fn fact(int n) -> int {
     if n <= 1: return 1;
     return n * fact(n - 1);
 }
-fn gcd(int a, int b) -> int {
+fn gcd_manual(int a, int b) -> int {
     while b != 0: {
         int t = a % b;
         a = b;          # parameters are ordinary local variables
@@ -33,7 +33,7 @@ fn first_negative(int[] a) -> int {
     return -1;
 }
 
-println(add(2, 3), " ", square(12), " ", fact(20), " ", gcd(84, 36));
+println(add(2, 3), " ", square(12), " ", fact(20), " ", gcd_manual(84, 36));
 println(is_even(10), " ", is_odd(7), " ", is_even(3));
 greet("vulp");
 greet("nobody");
