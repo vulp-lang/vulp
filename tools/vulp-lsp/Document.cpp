@@ -8,6 +8,7 @@
 #include "lexer/Lexer.hpp"
 #include "parser/Parser.hpp"
 #include "sema/Semantics.hpp"
+#include "sema/Complexity.hpp"
 
 namespace Lsp {
 namespace {
@@ -408,6 +409,7 @@ void Document::index(const std::string& uri) {
     Sema::TypeContext types;
     SemanticAnalyzer sema(program, diagnostics, types);
     sema.analyze();
+    if (!diagnostics.has_errors()) ComplexityAnalyzer(program, diagnostics).analyze();
     Indexer indexer{*this, sema.program_info()};
     signatures_ = builtin_signatures();
     for (const auto& item : program.items) {
@@ -435,7 +437,7 @@ void Document::index(const std::string& uri) {
             range = {insert, insert};
             semicolon_fixes_.push_back({insert, range, i});
         }
-        diagnostics_.push_back(llvm::json::Object{{"range", range.json()}, {"severity", 1},
+        diagnostics_.push_back(llvm::json::Object{{"range", range.json()}, {"severity", error.severity},
             {"source", "vulp"}, {"code", error.stage}, {"message", llvm::json::fixUTF8(error.message)}});
     }
 }
