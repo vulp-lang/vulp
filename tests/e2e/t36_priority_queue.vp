@@ -1,0 +1,65 @@
+pq<int> q;
+println(q.empty(), " ", q.len());
+q.push(7); q.push(-2); q.push(7); q.push(0);
+println(q.top(), " ", q.len());
+while !q.empty(): {
+    print(q.pop());
+    if !q.empty(): print(" ");
+}
+println();
+
+struct Payload { string label; vec<int> data; }
+fn make() -> pq<int, Payload> {
+    pq<int, Payload> h;
+    h.push(5, Payload("late", [5]));
+    h.push(-3, Payload("first", [1, 2]));
+    h.push(8, Payload("last", [8]));
+    return h;
+}
+fn insert(pq<int, Payload>& h) { h.push(0, Payload("middle", [3])); }
+pq<int, Payload> a = make();
+pq<int, Payload> b = a;
+insert(b);
+Payload p = a.top();
+p.data.push(99);
+println(a.priority(), " ", a.top().label, " ", a.top().data);
+a.push(4, a.top());
+a = a;
+while !a.empty(): {
+    print(a.priority(), " ");
+    Payload x = a.pop();
+    println(x.label, " ", x.data);
+}
+println(b.len(), " ", b.pop().label, " ", b.pop().label);
+println(make().top().label, " ", make().priority(), " ", make().len());
+
+pq<u256, string>[2] wide;
+wide[0].push(0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff, "max");
+wide[0].push(0x100000000000000000000000000000000, "large");
+wide[0].push(0, "zero");
+wide[1] = wide[0];
+while !wide[0].empty(): println(wide[0].pop());
+println(wide[1].len());
+
+pq<i256> signed_wide;
+signed_wide.push(0x100000000000000000000000000000000);
+signed_wide.push(-0x100000000000000000000000000000000);
+println(signed_wide.pop(), " ", signed_wide.pop());
+
+# Nested owning containers and default/missing map values.
+map<int, pq<int, vec<string>>> queues;
+println(queues[0].empty(), " ", queues.len());
+queues[1].push(2, ["two"]);
+queues[1].push(1, ["one"]);
+map<int, pq<int, vec<string>>> other = queues;
+queues[1].pop();
+println(other[1].pop(), " ", queues[1].top());
+
+pq<i8, int> ties;
+ties.push(-2, 7); ties.push(-2, 9); ties.push(-2, 7);
+int total = 0;
+while !ties.empty(): {
+    print(ties.priority(), " ");
+    total += ties.pop();
+}
+println(total);

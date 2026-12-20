@@ -1,0 +1,13 @@
+# EXPECT-ERROR: gcd() needs integers
+# EXPECT-ERROR: lcm() requires integers of the same type
+# EXPECT-ERROR: isqrt() takes exactly 1 argument(s)
+# EXPECT-ERROR: modpow() takes exactly 3 argument(s)
+# EXPECT-ERROR: integer constant does not fit in u8
+gcd(true, false);
+i32 a;
+u32 b;
+lcm(a, b);
+isqrt(1, 2);
+modpow(2, 3);
+u8 x;
+gcd(x, 256);

@@ -1,0 +1,3 @@
+# EXPECT-EXIT: 1
+# EXPECT-STDERR: gcd() result overflows integer type
+i8 x = -128; println(gcd(x, 0));

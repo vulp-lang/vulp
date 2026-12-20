@@ -7,7 +7,7 @@
  (#eq? @keyword.modifier "dp"))
 ["read" "print" "println"] @function.builtin
 
-[(primitive_type) "vec" "map"] @type.builtin
+[(primitive_type) "vec" "map" "pq"] @type.builtin
 (range_type "int" @type.builtin)
 (named_type (identifier) @type)
 ((named_type (identifier) @type.builtin)
@@ -23,7 +23,7 @@
 ((call function: (identifier) @type.builtin)
  (#match? @type.builtin "^[iu]([1-9][0-9]?|1[0-9][0-9]|2[0-4][0-9]|25[0-6])$"))
 ((call function: (identifier) @function.builtin)
- (#any-of? @function.builtin "min" "max" "abs" "exit"))
+ (#any-of? @function.builtin "min" "max" "abs" "exit" "gcd" "lcm" "isqrt" "modpow"))
 (method_call method: (identifier) @function.method.call)
 (field_expression field: (identifier) @property)
 

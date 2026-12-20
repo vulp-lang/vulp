@@ -80,6 +80,17 @@ llvm::Function* CodeGen::fix_fn(const Type* t) {
                 }
                 break;
             }
+            case TypeKind::PQ: {
+                auto* entry = heap_entry_type(t);
+                b.CreateCall(rt("vulp_vec_clone"), {p, p, c64(layout.getTypeAllocSize(entry).getFixedValue())});
+                if (t->val && !t->val->is_trivial()) {
+                    llvm::Value* data = seq_data(p);
+                    emit_counted_loop(seq_len(p), [&](llvm::Value* i) {
+                        emit_fix(heap_value_ptr(b.CreateGEP(entry, data, i), t), t->val);
+                    });
+                }
+                break;
+            }
             case TypeKind::Map: {
                 llvm::Value* copy = b.CreateCall(rt("vulp_map_clone"), {b.CreateLoad(ptr(), p)});
                 b.CreateStore(copy, p);
@@ -133,6 +144,16 @@ llvm::Function* CodeGen::free_fn(const Type* t) {
                 emit_free_elements(p, t);
                 b.CreateCall(rt("vulp_rt_free"), {seq_data(p)});
                 break;
+            case TypeKind::PQ: {
+                if (t->val && !t->val->is_trivial()) {
+                    llvm::Value* data = seq_data(p);
+                    emit_counted_loop(seq_len(p), [&](llvm::Value* i) {
+                        emit_free(heap_value_ptr(b.CreateGEP(heap_entry_type(t), data, i), t), t->val);
+                    });
+                }
+                b.CreateCall(rt("vulp_rt_free"), {seq_data(p)});
+                break;
+            }
             case TypeKind::Map: {
                 llvm::Value* map = b.CreateLoad(ptr(), p);
                 emit_free_map_values(map, t);

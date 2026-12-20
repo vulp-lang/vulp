@@ -44,7 +44,7 @@ enum class TokenType {
     // Type keywords
     INT,     // int  (= i64)
     INT_N,   // iN / uN with 1 <= N <= 256, lexeme holds the spelling ("i21", "u8")
-    CHAR, BOOL, FLOAT, STRING, VEC, MAP,
+    CHAR, BOOL, FLOAT, STRING, VEC, MAP, PQ,
 
     END_OF_FILE,
 };
@@ -134,6 +134,7 @@ constexpr const char* token_type_to_string(const TokenType type) {
         case TokenType::STRING: return "string";
         case TokenType::VEC: return "vec";
         case TokenType::MAP: return "map";
+        case TokenType::PQ: return "pq";
 
         case TokenType::END_OF_FILE: return "end-of-file";
     }
@@ -151,6 +152,7 @@ constexpr bool is_type_keyword(const TokenType type) {
         case TokenType::STRING:
         case TokenType::VEC:
         case TokenType::MAP:
+        case TokenType::PQ:
             return true;
         default:
             return false;

@@ -1,0 +1,3 @@
+# EXPECT-EXIT: 1
+# EXPECT-STDERR: modpow() requires a positive modulus
+println(modpow(2, 1, 0));

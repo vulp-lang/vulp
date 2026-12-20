@@ -1,0 +1,21 @@
+println(gcd(-84, 30), " ", gcd(0, 0), " ", gcd(0, -9));
+println(lcm(-21, 6), " ", lcm(0, -9223372036854775808));
+println(isqrt(0), " ", isqrt(1), " ", isqrt(80), " ", isqrt(81), " ", isqrt(82));
+println(modpow(-2, 5, 13), " ", modpow(0, 0, 17), " ", modpow(7, 0, 1));
+i8 a = -128;
+println(gcd(a, 2), " ", lcm(a, 0));
+u8 b = 255;
+println(isqrt(b), " ", modpow(b, 254, 251));
+u64 u = 0xffffffffffffffff;
+println(isqrt(u), " ", modpow(u, 123, 18446744073709551557));
+u128 x = 0xffffffffffffffffffffffffffffffff;
+println(isqrt(x), " ", modpow(x, 123, 340282366920938463463374607431768211297));
+u256 y = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+u256 delta = 0x100000000000000000000000000000001;
+println(isqrt(y), " ", gcd(y, delta), " ", lcm(delta, 15));
+println(modpow(y, 0x100000000000000000000000000000007, 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff43));
+i256 z = -0x8000000000000000000000000000000000000000000000000000000000000000;
+println(gcd(z, 2), " ", modpow(z, 3, 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed));
+int state = 0;
+fn next() -> int { state++; return state; }
+println(modpow(next(), next(), next()), " ", state);

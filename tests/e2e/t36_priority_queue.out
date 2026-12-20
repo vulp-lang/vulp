@@ -1,0 +1,18 @@
+true 0
+-2 4
+-2 0 7 7
+-3 first 1 2
+-3 first 1 2
+4 first 1 2
+5 late 5
+8 last 8
+4 first middle
+first -3 3
+zero
+large
+max
+3
+-340282366920938463463374607431768211456 340282366920938463463374607431768211456
+true 0
+one two
+-2 -2 -2 23

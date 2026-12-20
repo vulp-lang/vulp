@@ -16,7 +16,13 @@ Median elapsed time in seconds. Lower is better.
 | 200,000 testcases | 0.055 | 0.055 | 0.305 | 0.99× |
 | Map counting, 1 million operations | 0.275 | 0.194 | 0.275 | 1.42× |
 
-The LCS comparison uses **32-bit table elements in both Vulp and C++**, with Vulp's normal runtime checks enabled. Peak memory is **38.1 MiB for Vulp** and **37.5 MiB for C++**. Vulp uses fewer source tokens than C++ in five of the six tasks. For sorting, the counts are 22 versus 118 tokens; Dijkstra is the exception because the Vulp program includes a handwritten heap.
+The LCS comparison uses **32-bit table elements in both Vulp and C++**, with Vulp's normal runtime checks enabled. Peak memory is **38.1 MiB for Vulp** and **37.5 MiB for C++**. Vulp uses fewer source tokens than C++ in five of the six tasks. For sorting, the counts are 22 versus 118 tokens; Dijkstra was the exception in this historical six-task run because the Vulp program included a handwritten heap.
+
+## Updated Dijkstra comparison
+
+The built-in priority queue now replaces the packed manual heap. On a separate Intel Core i5-12450H measurement with seven interleaved native runs, both variants matched Python on the 100,000-vertex graph. The built-in implementation uses 251 tokens and 27 lines, compared with 518 tokens and 56 lines for the manual heap. Median runtime was 96.42 ms versus 90.73 ms.
+
+See the [Dijkstra comparison](docs/report/bench/dijkstra/README.md) for raw timings, correctness cases beyond the packed representation's limits, and reproduction instructions. The six-task table above records the original reference-laptop experiment.
 
 ## `dp fn` result
 

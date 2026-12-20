@@ -1,4 +1,5 @@
 #include "codegen/CodeGen.hpp"
+#include "vulp_runtime.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -697,6 +698,24 @@ llvm::Value* CodeGen::emit_builtin(Expr& e, CallExpr& c) {
             }
             return acc;
         }
+        case Builtin::Gcd:
+        case Builtin::Lcm:
+        case Builtin::Isqrt:
+        case Builtin::Modpow: {
+            const int op = c.builtin == Builtin::Gcd ? VULP_MATH_GCD
+                         : c.builtin == Builtin::Lcm ? VULP_MATH_LCM
+                         : c.builtin == Builtin::Isqrt ? VULP_MATH_ISQRT : VULP_MATH_MODPOW;
+            auto* out = entry_alloca(lty(e.type), "math.result");
+            std::vector<llvm::Value*> args{out};
+            for (auto& arg : c.args) args.push_back(spill(emit_as(*arg, e.type, false), "math.arg"));
+            while (args.size() < 4) args.push_back(llvm::Constant::getNullValue(ptr()));
+            args.push_back(c32(e.type->bits));
+            args.push_back(c32(e.type->is_signed));
+            args.push_back(c32(op));
+            args.push_back(c32(e.loc.line));
+            b.CreateCall(rt("vulp_math"), args);
+            return b.CreateLoad(lty(e.type), out);
+        }
         case Builtin::None:
             break;
     }
@@ -766,7 +785,48 @@ llvm::Value* CodeGen::emit_cast(Expr& e, CastExpr& c) {
     return convert(v, from, to);
 }
 
+llvm::Value* CodeGen::emit_heap_method(Expr& e, MethodCallExpr& m) {
+    const Type* t = m.base->type;
+    llvm::Type* entry = heap_entry_type(t);
+    auto* size = c64(layout.getTypeAllocSize(entry).getFixedValue());
+    auto* bytes = c32(t->key->bits / 8);
+    auto* sign = c32(t->key->is_signed);
+    if (m.resolved == Method::Push) {
+        llvm::Value* priority = emit_as(*m.args[0], t->key, false);
+        llvm::Value* value = t->val ? emit_as(*m.args[1], t->val, true) : nullptr;
+        auto* item = entry_alloca(entry, "heap.item");
+        b.CreateStore(priority, item);
+        if (value) b.CreateStore(value, heap_value_ptr(item, t));
+        auto* p = emit_place(*m.base, true);
+        b.CreateCall(rt("vulp_heap_push"), {p, item, size, bytes, sign});
+        return nullptr;
+    }
+    auto access = [&](llvm::Value* p, bool) -> llvm::Value* {
+        llvm::Value* len = seq_len(p);
+        if (m.resolved == Method::Len) return len;
+        if (m.resolved == Method::Empty) return b.CreateICmpEQ(len, c64(0));
+        llvm::Function* fn = b.GetInsertBlock()->getParent();
+        auto* empty = llvm::BasicBlock::Create(ctx, "heap.empty", fn);
+        auto* ok = llvm::BasicBlock::Create(ctx, "heap.nonempty", fn);
+        b.CreateCondBr(b.CreateICmpEQ(len, c64(0)), empty, ok);
+        b.SetInsertPoint(empty);
+        emit_panic(m.method + "() on an empty " + t->str(), e.loc.line);
+        b.SetInsertPoint(ok);
+        auto* data = seq_data(p);
+        if (m.resolved == Method::Priority) return b.CreateLoad(lty(t->key), data);
+        llvm::Value* value = b.CreateLoad(lty(e.type), heap_value_ptr(data, t));
+        if (m.resolved == Method::Pop) {
+            b.CreateCall(rt("vulp_heap_pop"), {p, size, bytes, sign});
+            return value; // ownership moves out of the heap
+        }
+        return deep_copy(value, e.type);
+    };
+    if (is_place(*m.base)) return access(emit_place(*m.base, m.resolved == Method::Pop), false);
+    return with_temp_place(*m.base, access);
+}
+
 llvm::Value* CodeGen::emit_method(Expr& e, MethodCallExpr& m) {
+    if (m.base->type->kind == TypeKind::PQ) return emit_heap_method(e, m);
     const Type* bt = m.base->type;
     const int line = e.loc.line;
     switch (m.resolved) {
@@ -860,6 +920,9 @@ llvm::Value* CodeGen::emit_method(Expr& e, MethodCallExpr& m) {
         case Method::Sort:
             b.CreateCall(rt("vulp_sort"), {emit_place(*m.base, true), c32(sort_kind(bt->element()))});
             return nullptr;
+        case Method::Top:
+        case Method::Empty:
+        case Method::Priority:
         case Method::None:
             break;
     }

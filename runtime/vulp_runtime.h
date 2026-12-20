@@ -84,6 +84,17 @@ enum VulpSortKind {
 };
 void vulp_sort(VulpVec* v, int32_t kind);
 
+/*** integer mathematics ***/
+enum VulpMathOp { VULP_MATH_GCD, VULP_MATH_LCM, VULP_MATH_ISQRT, VULP_MATH_MODPOW };
+// Operands and result are little-endian integers of the given width.
+void vulp_math(void* out, const void* a, const void* b, const void* c,
+               int32_t bits, int32_t is_signed, int32_t op, int32_t line);
+
+/*** priority queues ***/
+// Entries start with a little-endian integer priority. The rest is owned by compiled code.
+void vulp_heap_push(VulpVec* v, const void* entry, int64_t entry_size, int32_t key_bytes, int32_t is_signed);
+void vulp_heap_pop(VulpVec* v, int64_t entry_size, int32_t key_bytes, int32_t is_signed);
+
 /*** ordered maps ***/
 // A map value is a pointer (NULL = empty map). Values are stored in zero-initialised
 // blocks of `val_size` bytes; integer keys are passed widened to 64 bits.

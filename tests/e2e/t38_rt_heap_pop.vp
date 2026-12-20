@@ -1,0 +1,3 @@
+# EXPECT-EXIT: 1
+# EXPECT-STDERR: pop() on an empty pq<i64>
+pq<int> q; q.pop();

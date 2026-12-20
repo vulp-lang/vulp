@@ -30,6 +30,7 @@ namespace Sema {
         Vec,    // growable array, value semantics
         Arr,    // fixed-length array (length chosen at runtime), value semantics
         Map,    // ordered map, value semantics
+        PQ,     // min-heap, value semantics
         Struct,
         Error,  // produced after a reported error; compatible with everything to avoid cascades
     };
@@ -42,8 +43,8 @@ namespace Sema {
         int bits = 0;           // Int: storage width; Char: 8; Bool: 1; Float: 64
         bool is_signed = false; // Int
         const Type* elem = nullptr; // Vec / Arr
-        const Type* key = nullptr;  // Map
-        const Type* val = nullptr;  // Map
+        const Type* key = nullptr;  // Map key / PQ priority
+        const Type* val = nullptr;  // Map value / optional PQ payload
         StructInfo* st = nullptr;   // Struct
 
         [[nodiscard]] std::string str() const;    // user-facing spelling, e.g. "vec<i64>"
@@ -104,6 +105,7 @@ namespace Sema {
         const Type* int_type(int bits, bool is_signed);
         const Type* vec_of(const Type* elem);
         const Type* arr_of(const Type* elem);
+        const Type* pq_of(const Type* priority, const Type* value);
         const Type* map_of(const Type* key, const Type* val);
         const Type* struct_type(StructInfo* st);
 

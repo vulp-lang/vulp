@@ -71,7 +71,7 @@ module.exports = grammar({
 
     primitive_type: _ => choice('int', 'char', 'bool', 'float', 'string'),
     named_type: $ => $.identifier,
-    _base_type: $ => choice($.primitive_type, $.named_type, $.range_type, $.vec_type, $.map_type),
+    _base_type: $ => choice($.primitive_type, $.named_type, $.range_type, $.vec_type, $.map_type, $.pq_type),
     _unsized_type: $ => choice($._base_type, alias($._unsized_array_type, $.array_type)),
     _declaration_type: $ => choice($._base_type, $.array_type),
     _unsized_array_type: $ => seq(field('element', $._base_type), repeat1($.unsized_dimension)),
@@ -80,6 +80,7 @@ module.exports = grammar({
     sized_dimension: $ => seq('[', field('size', $._expression), ']'),
     range_type: $ => seq('int', '<', optional('-'), $.integer, '..', optional('-'), $.integer, '>'),
     vec_type: $ => seq('vec', '<', field('element', $._unsized_type), '>'),
+    pq_type: $ => seq('pq', '<', field('priority', $._unsized_type), optional(seq(',', field('value', $._unsized_type))), '>'),
     map_type: $ => seq('map', '<', field('key', $._unsized_type), ',', field('value', $._unsized_type), '>'),
 
     _statement: $ => choice(
@@ -127,7 +128,7 @@ module.exports = grammar({
     arguments: $ => seq('(', optional(commaSeparated($._expression)), ')'),
     call: $ => prec(PREC.postfix, seq(field('function', $.identifier), $.arguments)),
     cast: $ => prec(PREC.postfix, seq(
-      field('type', choice($.primitive_type, $.range_type, $.vec_type, $.map_type)),
+      field('type', choice($.primitive_type, $.range_type, $.vec_type, $.map_type, $.pq_type)),
       '(', field('value', $._expression), ')',
     )),
     index: $ => prec.left(PREC.postfix, seq(field('object', $._expression), '[', field('index', $._expression), ']')),

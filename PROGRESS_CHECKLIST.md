@@ -14,6 +14,8 @@
 - [x] Support native executables and an LLVM ORC JIT.
 - [x] Add buffered token input, output, and `TC:` testcase blocks.
 - [x] Implement arrays, vectors, ordered maps, structures, functions, and loops.
+- [x] Implement typed binary min-heaps with scalar and priority-value entries, value semantics and compiler/editor integration.
+- [x] Implement `gcd`, `lcm`, `isqrt` and `modpow` across signed and unsigned integer widths with checked domain and overflow behaviour.
 - [x] Support signed and unsigned integer storage widths up to 256 bits.
 - [x] Support `int<lo..hi>` declarations for width selection.
 - [ ] Enforce declared `int<lo..hi>` bounds at runtime or prove them statically. Current range declarations do not enforce the interval.
@@ -39,6 +41,7 @@
 
 - [x] Benchmark six contest-style task families against C++ and Python on the reference laptop, checking matching outputs and recording runtime, source tokens, build time, and memory. Raw results are in `docs/report/bench/results.json`.
 - [x] Add a separate, reproducible `dp fn` comparison against unmemoized Vulp, C++, and Python Fibonacci programs. The benchmark script and raw runs are in `docs/report/bench/dp_fib/`.
+- [x] Rewrite Dijkstra using a built-in priority queue and compare correctness, source size and runtime against the original packed-key implementation (`docs/report/bench/dijkstra/compare.py`).
 - [x] Generate fresh charts for the Fibonacci comparison. The report does not use the old LCS memoization chart.
 - [ ] Add C and Java implementations to the cross-language comparison. Neither appears in the current measured suite.
 - [ ] Expand from six task families to the proposal's approximate 40 to 50 complete contest problems, with fixed inputs and output checks.

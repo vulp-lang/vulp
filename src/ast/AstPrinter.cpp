@@ -35,6 +35,11 @@ namespace AST {
                     case TypeSpec::Kind::Float: out = "float"; break;
                     case TypeSpec::Kind::String: out = "string"; break;
                     case TypeSpec::Kind::Vec: out = "vec<" + type_spec(t.args[0]) + ">"; break;
+                    case TypeSpec::Kind::PQ:
+                        out = "pq<" + type_spec(t.args[0]);
+                        if (t.args.size() == 2) out += "," + type_spec(t.args[1]);
+                        out += ">";
+                        break;
                     case TypeSpec::Kind::Map:
                         out = "map<" + type_spec(t.args[0]) + "," + type_spec(t.args[1]) + ">";
                         break;

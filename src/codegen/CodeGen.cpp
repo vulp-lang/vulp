@@ -44,6 +44,7 @@ llvm::Type* CodeGen::lty(const Type* t) {
         case TypeKind::String:
         case TypeKind::Vec:
         case TypeKind::Arr:
+        case TypeKind::PQ:
             return vec_ty;
         case TypeKind::Map: return ptr();
         case TypeKind::Struct: return struct_types.at(t->st);
@@ -54,6 +55,16 @@ llvm::Type* CodeGen::lty(const Type* t) {
 
 uint64_t CodeGen::size_of(const Type* t) {
     return layout.getTypeAllocSize(lty(t)).getFixedValue();
+}
+
+llvm::Type* CodeGen::heap_entry_type(const Type* t) {
+    if (!t->val) return lty(t->key);
+    return llvm::StructType::get(ctx, {lty(t->key), lty(t->val)});
+}
+
+llvm::Value* CodeGen::heap_value_ptr(llvm::Value* entry, const Type* t) {
+    if (!t->val) return entry;
+    return b.CreateStructGEP(heap_entry_type(t), entry, 1);
 }
 
 void CodeGen::declare_structs() {
@@ -114,6 +125,9 @@ llvm::FunctionCallee CodeGen::rt(const std::string& name) {
         {"vulp_vec_alloc", 0, {3, 2, 2, 1}, false},
         {"vulp_vec_push_slot", 3, {3, 2}, false},
         {"vulp_vec_clone", 0, {3, 3, 2}, false},
+        {"vulp_math", 0, {3, 3, 3, 3, 1, 1, 1, 1}, false},
+        {"vulp_heap_push", 0, {3, 3, 2, 1, 1}, false},
+        {"vulp_heap_pop", 0, {3, 2, 1, 1}, false},
         {"vulp_str_from_bytes", 0, {3, 3, 2}, false},
         {"vulp_str_concat", 0, {3, 3, 3}, false},
         {"vulp_str_append", 0, {3, 3}, false},

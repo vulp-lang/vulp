@@ -8,7 +8,8 @@ using namespace Sema;
 
 namespace {
     bool is_builtin_name(const std::string& name) {
-        return name == "min" || name == "max" || name == "abs" || name == "exit";
+        return name == "min" || name == "max" || name == "abs" || name == "exit"
+            || name == "gcd" || name == "lcm" || name == "isqrt" || name == "modpow";
     }
 
     // Parses an integer literal / range bound ("123", "-5", "0xFF") into a 512-bit signed APInt.
@@ -318,6 +319,14 @@ const Type* SemanticAnalyzer::resolve_base_type(const TypeSpec& spec) {
             auto& arg = const_cast<TypeSpec&>(spec.args[0]);
             return types.vec_of(resolve_type(arg, false));
         }
+        case TypeSpec::Kind::PQ: {
+            const Type* priority = resolve_type(const_cast<TypeSpec&>(spec.args[0]), false);
+            if (!priority->is_int() && !priority->is_error()) {
+                throw SemaError(spec.args[0].loc, "pq priorities must be integers");
+            }
+            const Type* value = spec.args.size() == 2 ? resolve_type(const_cast<TypeSpec&>(spec.args[1]), false) : nullptr;
+            return types.pq_of(priority, value);
+        }
         case TypeSpec::Kind::Map: {
             auto& key_spec = const_cast<TypeSpec&>(spec.args[0]);
             auto& val_spec = const_cast<TypeSpec&>(spec.args[1]);
@@ -545,6 +554,8 @@ namespace {
             case TypeKind::Vec:
             case TypeKind::Arr:
                 return type_reaches(outer->elem, inner, seen);
+            case TypeKind::PQ:
+                return outer->val && type_reaches(outer->val, inner, seen);
             case TypeKind::Map:
                 return type_reaches(outer->val, inner, seen);
             case TypeKind::Struct:
@@ -963,6 +974,33 @@ const Type* SemanticAnalyzer::check_call(Expr& e, CallExpr& c) {
             if (!t->is_numeric()) throw SemaError(e.loc, "abs() needs a number, found " + t->str());
             return arith_type(t);
         }
+        if (name == "gcd" || name == "lcm" || name == "isqrt" || name == "modpow") {
+            c.builtin = name == "gcd" ? Builtin::Gcd : name == "lcm" ? Builtin::Lcm
+                       : name == "isqrt" ? Builtin::Isqrt : Builtin::Modpow;
+            const size_t arity = name == "isqrt" ? 1 : name == "modpow" ? 3 : 2;
+            if (c.args.size() != arity) {
+                throw SemaError(e.loc, name + "() takes exactly " + std::to_string(arity) + " argument(s)");
+            }
+            const Type* result = nullptr;
+            for (auto& arg : c.args) {
+                if (arg->type->is_error()) return types.error_t;
+                if (!arg->type->is_int()) throw SemaError(arg->loc, name + "() needs integers");
+                if (is_int_literal(*arg)) continue;
+                if (result && result != arg->type) {
+                    throw SemaError(arg->loc, name + "() requires integers of the same type");
+                }
+                result = arg->type;
+            }
+            if (!result) {
+                result = c.args[0]->type;
+                for (const auto& arg : c.args) {
+                    if (arg->type->bits > result->bits ||
+                        (arg->type->bits == result->bits && !arg->type->is_signed)) result = arg->type;
+                }
+            }
+            for (auto& arg : c.args) coerce(*arg, result, "in " + name + "()");
+            return result;
+        }
         c.builtin = name == "min" ? Builtin::Min : Builtin::Max;
         if (c.args.size() < 2) throw SemaError(e.loc, name + "() needs at least two arguments");
         for (auto& arg : c.args) {
@@ -1122,6 +1160,41 @@ const Type* SemanticAnalyzer::check_method(Expr& e, MethodCallExpr& m) {
     const bool is_vec = bt->kind == TypeKind::Vec;
     const bool is_str = bt->kind == TypeKind::String;
     const bool is_map = bt->kind == TypeKind::Map;
+
+    if (bt->kind == TypeKind::PQ) {
+        const Type* value = bt->val ? bt->val : bt->key;
+        if (m.method == "push") {
+            arity(bt->val ? 2 : 1);
+            require_place(*m.base, "push to");
+            check_expr(*m.args[0], bt->key);
+            coerce(*m.args[0], bt->key, "in push()");
+            if (bt->val) {
+                check_expr(*m.args[1], bt->val);
+                coerce(*m.args[1], bt->val, "in push()");
+            }
+            note_write(*m.base);
+            m.resolved = Method::Push;
+            return types.void_t;
+        }
+        if (m.method == "pop") {
+            arity(0);
+            require_place(*m.base, "pop from");
+            note_write(*m.base);
+            m.resolved = Method::Pop;
+            return value;
+        }
+        if (m.method == "top" || m.method == "priority") {
+            arity(0);
+            m.resolved = m.method == "top" ? Method::Top : Method::Priority;
+            return m.resolved == Method::Top ? value : bt->key;
+        }
+        if (m.method == "len" || m.method == "empty") {
+            arity(0);
+            m.resolved = m.method == "len" ? Method::Len : Method::Empty;
+            return m.resolved == Method::Len ? types.int_t : types.bool_t;
+        }
+        throw unknown();
+    }
 
     if (m.method == "len") {
         if (!bt->is_sequence() && !is_map) throw unknown();

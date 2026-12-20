@@ -1,0 +1,9 @@
+# EXPECT-ERROR: pq priorities must be integers
+# EXPECT-ERROR: .push() takes 2 argument(s)
+# EXPECT-ERROR: type mismatch in push()
+# EXPECT-ERROR: has no method 'sort'
+pq<float> invalid;
+pq<int, string> q;
+q.push(1);
+q.push(1, true);
+q.sort();

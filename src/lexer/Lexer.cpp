@@ -31,6 +31,7 @@ namespace Lexer {
             {"string", TokenType::STRING},
             {"vec", TokenType::VEC},
             {"map", TokenType::MAP},
+            {"pq", TokenType::PQ},
         };
         return table;
     }

@@ -60,12 +60,12 @@
         { "name": "keyword.control.vulp", "match": "\\b(?:fn|struct|complexity|if|elif|else|while|for|in|return|break|continue|TC)\\b" },
         { "name": "support.function.builtin.vulp", "match": "\\bO(?=[ \\t]*\\()" },
         { "name": "support.function.builtin.vulp", "match": "\\b(?:read|print|println)\\b" },
-        { "name": "support.function.builtin.vulp", "match": "(?<![.[:alnum:]_])(?:min|max|abs|exit)(?=[ \\t]*\\()" }
+        { "name": "support.function.builtin.vulp", "match": "(?<![.[:alnum:]_])(?:min|max|abs|exit|gcd|lcm|isqrt|modpow)(?=[ \\t]*\\()" }
       ]
     },
     "types": {
       "name": "storage.type.vulp",
-      "match": "\\b(?:int|char|bool|float|string|vec|map|[iu](?:[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-6]))\\b"
+      "match": "\\b(?:int|char|bool|float|string|vec|map|pq|[iu](?:[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-6]))\\b"
     },
     "literals": {
       "patterns": [

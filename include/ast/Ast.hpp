@@ -43,6 +43,7 @@ namespace AST {
             String,
             Vec,      // vec<T>
             Map,      // map<K, V>
+            PQ,       // pq<P> or pq<P, V>
             Named,    // struct name
         };
 
@@ -101,7 +102,7 @@ namespace AST {
     };
 
     enum class CallKind { Unresolved, Function, StructCtor, Builtin };
-    enum class Builtin { None, Min, Max, Abs, Exit };
+    enum class Builtin { None, Min, Max, Abs, Exit, Gcd, Lcm, Isqrt, Modpow };
 
     struct CallExpr {
         std::string callee;
@@ -128,7 +129,7 @@ namespace AST {
         SourceLoc dot_loc;
     };
 
-    enum class Method { None, Len, Push, Pop, Back, Clear, Has, Erase, Sort };
+    enum class Method { None, Len, Push, Pop, Back, Clear, Has, Erase, Sort, Top, Empty, Priority };
 
     struct MethodCallExpr {
         ExprPtr base;
