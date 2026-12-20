@@ -204,6 +204,10 @@ def check_server(executable):
         assert request("textDocument/codeAction", 29, {
             **document, "range": incomplete_call["range"], "context": {"diagnostics": [incomplete_call]},
         }) == []
+        contract, = change(16, "fn f(int n) complexity O(n) { for (int i = 0; i < n; i++): { for (int j = 0; j < n; j++): { int x = i; } } }")
+        assert contract["code"] == "complexity" and "violated" in contract["message"], contract
+        unknown, = change(17, "fn f(int n) complexity O(n) { while n > 0: n--; }")
+        assert unknown["code"] == "complexity" and unknown["severity"] == 2 and "could not be verified" in unknown["message"], unknown
         send("textDocument/didClose", document)
         assert diagnostics() == []
         assert at("definition", 4, 17) is None

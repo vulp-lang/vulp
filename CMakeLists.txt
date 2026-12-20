@@ -36,6 +36,7 @@ add_library(vulp_frontend STATIC
         src/parser/Parser.cpp
         src/sema/Types.cpp
         src/sema/Semantics.cpp
+        src/sema/Complexity.cpp
 )
 target_include_directories(vulp_frontend PUBLIC include)
 target_include_directories(vulp_frontend SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})

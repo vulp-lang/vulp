@@ -28,7 +28,7 @@ introduction see [tutorial.md](tutorial.md).
 - `#` starts a comment that runs to the end of the line.
 - Statements end with `;`. Blocks are `{ ... }`.
 - Identifiers: letters, digits and `_`, not starting with a digit. Names are case sensitive.
-- Keywords: `fn struct if elif else while for in return break continue TC read print println true false`
+- Keywords: `fn struct complexity if elif else while for in return break continue TC read print println true false`
   and the type names `int char bool float string vec map`. `dp` is special only directly
   in front of `fn`, so `dp` is still a normal variable name (`int[n] dp;` works).
 - `iN` / `uN` with `1 <= N <= 256` (`i8`, `i21`, `u64`, `i256`, ...) are type names.
@@ -225,6 +225,26 @@ fn show(vec<int>& v) {           # no `->`: returns nothing
     println(v);
 }
 ```
+
+Functions may state an optional complexity contract after the return type:
+
+```text
+fn sum(int n) -> int complexity O(n) { ... }
+fn pairs(int n) complexity O(n^2) { ... }
+fn initialize() complexity O(1) { ... }
+```
+
+The compiler checks contracts after type analysis. It verifies straight-line scalar work,
+sequences of work, and canonical counted loops of the form `for (int i = 0; i < n; i++):`
+(with the corresponding decreasing form). Sequential loops take the larger degree; nested
+loops add their degrees. A proven higher degree is a compile error. If a loop or operation
+cannot be bounded by this small analysis, the function's contract is marked unknown and is
+never reported as verified. Current unknown cases include `while`, `for-in`, recursive or
+ordinary function calls, container methods, noncanonical loop steps, and changes to a loop
+counter or bound from inside its body. A contract is an assertion about asymptotic growth;
+this initial checker recognizes polynomial upper bounds in one size variable and does not
+infer costs from input-dependent data structures.
+Polynomial exponents are supported from 1 through 64.
 
 - Parameters are local variables initialised with a **copy** of the argument, unless the
   parameter type ends in `&` (see [references](#value-semantics-and--references)).

@@ -58,8 +58,10 @@ module.exports = grammar({
       optional(field('modifier', alias($.identifier, $.memo_modifier))), 'fn', field('name', $.identifier),
       field('parameters', $.parameters),
       optional(seq('->', field('return_type', $._unsized_type))),
+      optional(seq('complexity', field('complexity', $.complexity_contract))),
       field('body', $.block),
     ),
+    complexity_contract: $ => seq('O', '(', choice('1', seq('n', optional(seq('^', $.integer)))), ')'),
     parameters: $ => seq('(', optional(commaSeparated($.parameter)), ')'),
     parameter: $ => seq(
       field('type', $._unsized_type), optional('&'), field('name', $.identifier),

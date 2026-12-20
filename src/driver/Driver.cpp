@@ -25,6 +25,7 @@
 #include "misc/ErrorCode.hpp"
 #include "parser/Parser.hpp"
 #include "sema/Semantics.hpp"
+#include "sema/Complexity.hpp"
 #include "vulp_runtime.h"
 
 namespace {
@@ -143,7 +144,7 @@ int run_driver(const DriverOptions& opts) {
 
     const auto report_errors = [&](const char* stage) {
         std::cerr << diag.format();
-        std::cerr << "vulpc: " << diag.count() << " error(s); compilation stopped after the " << stage << ".\n";
+        std::cerr << "vulpc: " << diag.error_count() << " error(s); compilation stopped after the " << stage << ".\n";
         return get_error_code(ErrorCode::DATA_ERROR);
     };
 
@@ -172,6 +173,16 @@ int run_driver(const DriverOptions& opts) {
     SemanticAnalyzer sema(program, diag, types);
     sema.analyze();
     if (diag.has_errors()) return report_errors("semantic analysis");
+    ComplexityAnalyzer(program, diag).analyze();
+    if (diag.has_errors()) return report_errors("complexity analysis");
+    if (diag.count()) std::cerr << diag.format();
+    if (opts.verbose) {
+        for (const auto& fn : sema.program_info().fns) {
+            if (fn->decl->complexity_degree < 0) continue;
+            const char* status = fn->decl->complexity_status == AST::FnDecl::ComplexityStatus::Verified ? "verified" : "unknown";
+            log(opts, "complexity contract for " + fn->name + ": " + status);
+        }
+    }
     log(opts, "semantic analysis passed");
     if (opts.verbose) {
         for (const auto& fn : sema.program_info().fns) {

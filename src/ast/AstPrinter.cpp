@@ -148,6 +148,15 @@ namespace AST {
                         }
                         out += ")";
                         if (x.ret) out += " -> " + type_spec(*x.ret);
+                        if (x.complexity_degree >= 0) {
+                            out += " complexity O(";
+                            if (x.complexity_degree == 0) out += "1";
+                            else {
+                                out += "n";
+                                if (x.complexity_degree > 1) out += "^" + std::to_string(x.complexity_degree);
+                            }
+                            out += ")";
+                        }
                         return out + " " + stmt(*x.body) + ")";
                     },
                     [&](const StructDecl& x) -> std::string {

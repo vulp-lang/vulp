@@ -2,6 +2,7 @@
 #include "lexer/Lexer.hpp"
 #include "parser/Parser.hpp"
 #include "sema/Semantics.hpp"
+#include "sema/Complexity.hpp"
 
 namespace {
     struct SemaResult {
@@ -9,6 +10,7 @@ namespace {
         std::string errors;
         size_t error_count = 0;
         std::vector<std::pair<std::string, bool>> dp_resets; // (dp fn name, reset per testcase)
+        std::vector<AST::FnDecl::ComplexityStatus> complexity;
     };
 
     SemaResult analyze(const std::string& src) {
@@ -17,13 +19,15 @@ namespace {
         Parser parser(std::move(tokens), diag);
         parser.parse();
         AST::Program program = parser.take_program();
-        if (diag.has_errors()) return {"", diag.format(), diag.count(), {}};
+        if (diag.has_errors()) return {"", diag.format(), diag.count(), {}, {}};
         Sema::TypeContext types;
         SemanticAnalyzer sema(program, diag, types);
         sema.analyze();
-        SemaResult r{AST::print_program_typed(program), diag.format(), diag.count(), {}};
+        ComplexityAnalyzer(program, diag).analyze();
+        SemaResult r{AST::print_program_typed(program), diag.format(), diag.error_count(), {}, {}};
         for (const auto& fn : sema.program_info().fns) {
             if (fn->is_dp) r.dp_resets.emplace_back(fn->name, fn->reset_cache_per_testcase);
+            if (fn->decl->complexity_degree >= 0) r.complexity.push_back(fn->decl->complexity_status);
         }
         return r;
     }
@@ -55,6 +59,29 @@ TEST_CASE("sema: iN types are rounded up to a power of two") {
     CHECK_EQ(last("i200 x; x;"), std::string("x:i256"));
     CHECK_EQ(last("i1 x; x;"), std::string("x:i8"));
     CHECK_EQ(last("int x; x;"), std::string("x:i64"));
+}
+
+TEST_CASE("complexity contracts verify supported counted loops conservatively") {
+    using Status = AST::FnDecl::ComplexityStatus;
+    CHECK(analyze("fn f(int n) complexity O(n) { for (int i = 0; i < n; i++): { int x = i; } }").complexity[0] == Status::Verified);
+    CHECK(analyze("fn f(int n) complexity O(n) { for (int i = n; i > 0; i--): { int x = i; } }").complexity[0] == Status::Verified);
+    CHECK(analyze("fn f(int n) complexity O(n^2) { for (int i = 0; i < n; i++): { for (int j = 0; j < n; j++): { int x = i + j; } } }").complexity[0] == Status::Verified);
+    CHECK(analyze("fn f(int n) complexity O(n^3) { for (int i = 0; i < n; i++): { for (int j = 0; j < n; j++): { for (int k = 0; k < n; k++): { int x = k; } } } }").complexity[0] == Status::Verified);
+    CHECK(analyze("fn f(int n) complexity O(n^1_0) { for (int i = 0; i < n; i++): { int x = i; } }").complexity[0] == Status::Verified);
+    CHECK(analyze("fn f(int n) complexity O(n^2) { for (int i = 0; i < n; i++): { int x = i; } for (int j = 0; j < n; j++): { int y = j; } }").complexity[0] == Status::Verified);
+    const auto violation = analyze("fn f(int n) complexity O(n) { for (int i = 0; i < n; i++): { for (int j = 0; j < n; j++): { int x = j; } } }");
+    CHECK(violation.complexity[0] == Status::Violation);
+    CHECK_CONTAINS(violation.errors, "is violated");
+}
+
+TEST_CASE("complexity contracts never verify unsupported or mutated loop bounds") {
+    using Status = AST::FnDecl::ComplexityStatus;
+    CHECK(analyze("fn f(int n) complexity O(n) { while n > 0: n--; }").complexity[0] == Status::Unknown);
+    CHECK(analyze("fn f(int n) complexity O(n) { for (int i = 0; i < n; i++): { n--; } }").complexity[0] == Status::Unknown);
+    CHECK(analyze("fn f(int n) complexity O(n) { for (int i = 0; i < n; i++): { work(); } }").complexity[0] == Status::Unknown);
+    CHECK(analyze("fn f(int n) complexity O(n) { for (int i = n; i < n + 1; i++): { int x = i; } }").complexity[0] == Status::Unknown);
+    CHECK(analyze("fn f(int n) complexity O(n) { for (int i = 0; i < n * n; i++): { int x = i; } }").complexity[0] == Status::Unknown);
+    CHECK(analyze("fn f(int n, map<int, int> m) complexity O(n) { for (int i = 0; i < n; i++): { int x = m[i]; } }").complexity[0] == Status::Unknown);
 }
 
 TEST_CASE("sema: range ints choose their width from the range") {
