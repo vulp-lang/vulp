@@ -441,6 +441,14 @@ TypeSpec Parser::parse_base_type() {
             t.args.push_back(parse_type(false, false));
             consume_closing_angle();
             return t;
+        case TokenType::PQ:
+            advance();
+            t.kind = TypeSpec::Kind::PQ;
+            consume(TokenType::LESS, "expected '<' after pq");
+            t.args.push_back(parse_type(false, false));
+            if (match(TokenType::COMMA)) t.args.push_back(parse_type(false, false));
+            consume_closing_angle();
+            return t;
         case TokenType::MAP:
             advance();
             t.kind = TypeSpec::Kind::Map;

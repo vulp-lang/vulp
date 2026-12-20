@@ -92,6 +92,9 @@ private:
     /*** CodeGen.cpp: setup, types, runtime, functions ***/
     llvm::Type* lty(const Sema::Type* t);
     uint64_t size_of(const Sema::Type* t);
+    llvm::Type* heap_entry_type(const Sema::Type* t);
+    llvm::Value* heap_value_ptr(llvm::Value* entry, const Sema::Type* t);
+    llvm::Value* emit_heap_method(AST::Expr& e, AST::MethodCallExpr& m);
     llvm::Type* i8() { return b.getInt8Ty(); }
     llvm::Type* i32() { return b.getInt32Ty(); }
     llvm::Type* i64() { return b.getInt64Ty(); }

@@ -188,6 +188,166 @@ namespace {
         return static_cast<uint64_t>(rem);
     }
 
+    // Operations used by the integer math built-ins. All arithmetic is unsigned.
+    U256 wide_from(uint64_t value) { return U256{{value, 0, 0, 0}}; }
+
+    bool operator<(const U256& a, const U256& b) {
+        for (int i = 3; i >= 0; --i) {
+            if (a.w[i] != b.w[i]) return a.w[i] < b.w[i];
+        }
+        return false;
+    }
+
+    U256 operator+(const U256& a, const U256& b) {
+        U256 result;
+        vulp_u128 carry = 0;
+        for (int i = 0; i < 4; ++i) {
+            const vulp_u128 sum = static_cast<vulp_u128>(a.w[i]) + b.w[i] + carry;
+            result.w[i] = static_cast<uint64_t>(sum);
+            carry = sum >> 64;
+        }
+        return result;
+    }
+
+    U256 operator-(const U256& a, U256 b) {
+        u256_negate(b);
+        return a + b;
+    }
+
+    U256 operator>>(const U256& a, int shift) {
+        U256 result;
+        const int words = shift / 64, bits = shift % 64;
+        for (int i = 0; i + words < 4; ++i) {
+            result.w[i] = a.w[i + words] >> bits;
+            if (bits && i + words + 1 < 4) result.w[i] |= a.w[i + words + 1] << (64 - bits);
+        }
+        return result;
+    }
+
+    U256 operator<<(const U256& a, int shift) {
+        U256 result;
+        const int words = shift / 64, bits = shift % 64;
+        for (int i = 3; i >= words; --i) {
+            result.w[i] = a.w[i - words] << bits;
+            if (bits && i > words) result.w[i] |= a.w[i - words - 1] >> (64 - bits);
+        }
+        return result;
+    }
+
+    U256 wide_divmod(U256& remainder, const U256& divisor) {
+        if (u256_bit_length(divisor) <= 64) {
+            U256 quotient = remainder;
+            remainder = wide_from(u256_divmod(quotient, divisor.w[0]));
+            return quotient;
+        }
+        U256 quotient;
+        int shift = u256_bit_length(remainder) - u256_bit_length(divisor);
+        if (shift < 0) return quotient;
+        U256 aligned = divisor << shift;
+        for (; shift >= 0; --shift) {
+            if (!(remainder < aligned)) {
+                remainder = remainder - aligned;
+                quotient.w[shift / 64] |= uint64_t{1} << (shift % 64);
+            }
+            aligned = aligned >> 1;
+        }
+        return quotient;
+    }
+
+    U256 operator/(U256 a, const U256& b) { return wide_divmod(a, b); }
+
+    U256 operator%(U256 a, const U256& b) {
+        wide_divmod(a, b);
+        return a;
+    }
+
+    U256 operator*(U256 a, U256 b) {
+        U256 result;
+        while (!u256_is_zero(b)) {
+            if (b.w[0] & 1) result = result + a;
+            a = a << 1;
+            b = b >> 1;
+        }
+        return result;
+    }
+
+    bool is_zero(uint64_t x) { return x == 0; }
+    bool is_zero(const U256& x) { return u256_is_zero(x); }
+    bool is_odd(uint64_t x) { return (x & 1) != 0; }
+    bool is_odd(const U256& x) { return (x.w[0] & 1) != 0; }
+
+    uint64_t mul_mod(uint64_t a, uint64_t b, uint64_t m) {
+        return static_cast<uint64_t>(static_cast<vulp_u128>(a) * b % m);
+    }
+
+    // a,b < m: this formulation avoids overflow even if m is 2^256 - 1.
+    U256 add_mod(const U256& a, const U256& b, const U256& m) {
+        const U256 gap = m - b;
+        return a < gap ? a + b : a - gap;
+    }
+
+    U256 mul_mod(U256 a, U256 b, const U256& m) {
+        U256 result;
+        while (!is_zero(b)) {
+            if (is_odd(b)) result = add_mod(result, a, m);
+            a = add_mod(a, a, m);
+            b = b >> 1;
+        }
+        return result;
+    }
+
+    template<class UInt>
+    UInt gcd_unsigned(UInt a, UInt b) {
+        while (!is_zero(b)) {
+            UInt rem = a % b;
+            a = b;
+            b = rem;
+        }
+        return a;
+    }
+
+    template<class UInt>
+    UInt integer_math(UInt a, UInt b, UInt c, UInt one, UInt limit, int bits,
+                      bool negative_a, bool negative_b, bool negative_c, int op, int line) {
+        const UInt zero{};
+        if (op == VULP_MATH_ISQRT) {
+            if (negative_a) vulp_rt_panic("isqrt() requires a nonnegative argument", line);
+            // Restoring square root, consuming two input bits per iteration.
+            UInt root{};
+            for (UInt bit = one << (bits - 2); !is_zero(bit); bit = bit >> 2) {
+                UInt trial = root + bit;
+                root = root >> 1;
+                if (!(a < trial)) {
+                    a = a - trial;
+                    root = root + bit;
+                }
+            }
+            return root;
+        }
+        if (op == VULP_MATH_MODPOW) {
+            if (negative_b) vulp_rt_panic("modpow() requires a nonnegative exponent", line);
+            if (negative_c || is_zero(c)) vulp_rt_panic("modpow() requires a positive modulus", line);
+            a = a % c;
+            if (negative_a && !is_zero(a)) a = c - a;
+            UInt result = one % c;
+            while (!is_zero(b)) {
+                if (is_odd(b)) result = mul_mod(result, a, c);
+                b = b >> 1;
+                if (!is_zero(b)) a = mul_mod(a, a, c);
+            }
+            return result;
+        }
+        if (op == VULP_MATH_LCM && (is_zero(a) || is_zero(b))) return zero;
+        UInt result = gcd_unsigned(a, b);
+        if (op == VULP_MATH_LCM) {
+            const UInt reduced = a / result;
+            if (limit / b < reduced) vulp_rt_panic("lcm() result overflows integer type", line);
+            result = reduced * b;
+        }
+        if (limit < result) vulp_rt_panic("gcd() result overflows integer type", line);
+        return result;
+    }
+
     // Decimal formatting into `buf` (at least 100 bytes); each returns the number of characters.
     int format_u256(char* buf, U256 x, const bool negative) {
         int n = 0;
@@ -376,6 +536,18 @@ namespace {
         std::memset(data + v->cap * elem_size, 0, static_cast<size_t>((cap - v->cap) * elem_size));
         v->data = data;
         v->cap = cap;
+    }
+
+    // Compare fixed-width little-endian priorities using their declared signedness.
+    bool heap_less(const char* a, const char* b, int32_t bytes, bool sign) {
+        const auto* lhs = reinterpret_cast<const unsigned char*>(a);
+        const auto* rhs = reinterpret_cast<const unsigned char*>(b);
+        if (sign && ((lhs[bytes - 1] ^ rhs[bytes - 1]) & 0x80))
+            return (lhs[bytes - 1] & 0x80) != 0;
+        for (int32_t i = bytes - 1; i >= 0; --i) {
+            if (lhs[i] != rhs[i]) return lhs[i] < rhs[i];
+        }
+        return false;
     }
 
     /*** maps ***/
@@ -708,6 +880,38 @@ void vulp_read_str(VulpVec* out, const int32_t line) {
     }
 }
 
+/*** integer mathematics ***/
+
+void vulp_math(void* out, const void* a, const void* b, const void* c,
+               int32_t bits, int32_t sign, int32_t op, int32_t line) {
+    const size_t bytes = static_cast<size_t>(bits / 8);
+    const auto negative = [&](const void* p) {
+        return sign && p && (static_cast<const unsigned char*>(p)[bytes - 1] & 0x80);
+    };
+    if (bits <= 64) {
+        const uint64_t mask = UINT64_MAX >> (64 - bits);
+        const auto magnitude = [&](const void* p) {
+            uint64_t v = 0;
+            if (p) std::memcpy(&v, p, bytes);
+            return negative(p) ? (uint64_t{0} - v) & mask : v;
+        };
+        const uint64_t result = integer_math(magnitude(a), magnitude(b), magnitude(c), uint64_t{1},
+            sign ? mask >> 1 : mask, bits, negative(a), negative(b), negative(c), op, line);
+        std::memcpy(out, &result, bytes);
+        return;
+    }
+    U256 mask = U256{{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX}} >> (256 - bits);
+    const auto magnitude = [&](const void* p) {
+        U256 v;
+        if (p) std::memcpy(v.w, p, bytes);
+        if (negative(p)) v = (mask - v) + wide_from(1);
+        return v;
+    };
+    const U256 result = integer_math(magnitude(a), magnitude(b), magnitude(c), wide_from(1),
+        sign ? mask >> 1 : mask, bits, negative(a), negative(b), negative(c), op, line);
+    std::memcpy(out, result.w, bytes);
+}
+
 /*** sequences ***/
 
 void vulp_vec_alloc(VulpVec* v, const int64_t n, const int64_t elem_size, const int32_t line) {
@@ -739,6 +943,39 @@ void vulp_vec_clone(VulpVec* dst, const VulpVec* src, const int64_t elem_size) {
     dst->data = data;
     dst->len = n;
     dst->cap = n;
+}
+
+void vulp_heap_push(VulpVec* v, const void* entry, int64_t size, int32_t bytes, int32_t sign) {
+    std::memcpy(vulp_vec_push_slot(v, size), entry, static_cast<size_t>(size));
+    int64_t i = v->len - 1;
+    while (i > 0) {
+        const int64_t parent = (i - 1) / 2;
+        char* child = v->data + i * size;
+        char* above = v->data + parent * size;
+        if (!heap_less(child, above, bytes, sign)) break;
+        std::swap_ranges(child, child + size, above);
+        i = parent;
+    }
+}
+
+void vulp_heap_pop(VulpVec* v, int64_t size, int32_t bytes, int32_t sign) {
+    // The compiler has already loaded the root and transferred its ownership.
+    --v->len;
+    if (!v->len) return;
+    std::memcpy(v->data, v->data + v->len * size, static_cast<size_t>(size));
+    int64_t i = 0;
+    while (i < v->len / 2) {
+        int64_t child = i * 2 + 1;
+        char* next = v->data + child * size;
+        if (child + 1 < v->len && heap_less(next + size, next, bytes, sign)) {
+            ++child;
+            next += size;
+        }
+        char* parent = v->data + i * size;
+        if (!heap_less(next, parent, bytes, sign)) break;
+        std::swap_ranges(parent, parent + size, next);
+        i = child;
+    }
 }
 
 void vulp_str_from_bytes(VulpVec* dst, const char* p, const int64_t len) {

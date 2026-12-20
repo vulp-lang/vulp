@@ -11,6 +11,7 @@ namespace Sema {
             case TypeKind::String: return "string";
             case TypeKind::Vec: return "vec<" + elem->str() + ">";
             case TypeKind::Arr: return elem->str() + "[]";
+            case TypeKind::PQ: return "pq<" + key->str() + (val ? ", " + val->str() : "") + ">";
             case TypeKind::Map: return "map<" + key->str() + ", " + val->str() + ">";
             case TypeKind::Struct: return st->name;
             case TypeKind::Error: return "<error>";
@@ -22,6 +23,7 @@ namespace Sema {
         switch (kind) {
             case TypeKind::Vec: return "vec." + elem->mangle();
             case TypeKind::Arr: return "arr." + elem->mangle();
+            case TypeKind::PQ: return "pq." + key->mangle() + (val ? "." + val->mangle() : "");
             case TypeKind::Map: return "map." + key->mangle() + "." + val->mangle();
             case TypeKind::Struct: return "S." + st->name;
             default: return str();
@@ -38,6 +40,7 @@ namespace Sema {
             case TypeKind::Vec:
             case TypeKind::Arr:
             case TypeKind::Map:
+            case TypeKind::PQ:
                 return false;
             case TypeKind::Struct:
                 for (const auto& f : st->fields) {
@@ -105,6 +108,17 @@ namespace Sema {
         if (const auto it = compound_cache.find(key); it != compound_cache.end()) return it->second;
         Type t{TypeKind::Arr};
         t.elem = elem;
+        const Type* result = intern(t);
+        compound_cache[key] = result;
+        return result;
+    }
+
+    const Type* TypeContext::pq_of(const Type* priority, const Type* value) {
+        const auto key = std::make_tuple(static_cast<int>(TypeKind::PQ), priority, value);
+        if (const auto it = compound_cache.find(key); it != compound_cache.end()) return it->second;
+        Type t{TypeKind::PQ};
+        t.key = priority;
+        t.val = value;
         const Type* result = intern(t);
         compound_cache[key] = result;
         return result;
