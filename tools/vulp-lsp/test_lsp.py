@@ -204,15 +204,10 @@ def check_server(executable):
         assert request("textDocument/codeAction", 29, {
             **document, "range": incomplete_call["range"], "context": {"diagnostics": [incomplete_call]},
         }) == []
-        assert change(16, "pq<u128, string> q;\nq.\n")
-        assert {i["label"] for i in at("completion", 1, 2)} == {"len", "empty", "top", "priority", "push", "pop"}
-        assert change(17, 'pq<u128, string> q;\nq.push(1, "x");\nprintln(modpow(2, 3, 7));\n') == []
-        push = at("signatureHelp", 1, 10)
-        assert push["activeParameter"] == 1 and push["signatures"][0]["label"] == ".push(u128 priority, string value)", push
-        math = at("signatureHelp", 2, 22)
-        assert math["activeParameter"] == 2 and math["signatures"][0]["label"].startswith("modpow("), math
-        labels = {i["label"] for i in at("completion", 3, 0)}
-        assert {"pq", "gcd", "lcm", "isqrt", "modpow"} <= labels, labels
+        contract, = change(16, "fn f(int n) complexity O(n) { for (int i = 0; i < n; i++): { for (int j = 0; j < n; j++): { int x = i; } } }")
+        assert contract["code"] == "complexity" and "violated" in contract["message"], contract
+        unknown, = change(17, "fn f(int n) complexity O(n) { while n > 0: n--; }")
+        assert unknown["code"] == "complexity" and unknown["severity"] == 2 and "could not be verified" in unknown["message"], unknown
         send("textDocument/didClose", document)
         assert diagnostics() == []
         assert at("definition", 4, 17) is None

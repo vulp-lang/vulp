@@ -35,7 +35,7 @@ enum class TokenType {
     AMP, PIPE, CARET, TILDE, SHL, SHR,
 
     // Keywords
-    FN, STRUCT, // `dp` is contextual: an identifier, special only in `dp fn`
+    FN, STRUCT, COMPLEXITY, // `dp` is contextual: an identifier, special only in `dp fn`
     IF, ELIF, ELSE, WHILE, FOR, IN,
     RETURN, BREAK, CONTINUE,
     TC, READ, PRINT, PRINTLN,
@@ -109,6 +109,7 @@ constexpr const char* token_type_to_string(const TokenType type) {
 
         case TokenType::FN: return "fn";
         case TokenType::STRUCT: return "struct";
+        case TokenType::COMPLEXITY: return "complexity";
         case TokenType::IF: return "if";
         case TokenType::ELIF: return "elif";
         case TokenType::ELSE: return "else";

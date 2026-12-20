@@ -1,0 +1,22 @@
+# Demonstrate explicit complexity contracts and the canonical counted-loop forms.
+fn linear_sum(int n) -> int complexity O(n) {
+    int total = 0;
+    for (int i = 0; i < n; i++): {
+        total += i;
+    }
+    return total;
+}
+
+fn pair_count(int n) -> int complexity O(n^2) {
+    int total = 0;
+    for (int i = 0; i < n; i++): {
+        for (int j = 0; j < n; j++): {
+            total++;
+        }
+    }
+    return total;
+}
+
+read int n;
+println(linear_sum(n));
+println(pair_count(n));

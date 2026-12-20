@@ -1,7 +1,8 @@
 (comment) @comment
 
 ["if" "elif" "else" "while" "for" "in" "return" "break" "continue" "TC"] @keyword.control
-["fn" "struct"] @keyword
+["fn" "struct" "complexity"] @keyword
+"O" @function.builtin
 ((memo_modifier) @keyword.modifier
  (#eq? @keyword.modifier "dp"))
 ["read" "print" "println"] @function.builtin

@@ -17,12 +17,24 @@ Diagnostics::Diagnostics(std::string p_filename, const std::string& source) : fi
 
 void Diagnostics::error(const std::string& stage, const SourceLoc loc, const std::string& message,
                         std::optional<SourceLoc> missing_semicolon) {
-    diags.push_back({stage, loc, message, missing_semicolon});
+    diags.push_back({stage, loc, message, missing_semicolon, 1});
+}
+
+void Diagnostics::warning(const std::string& stage, const SourceLoc loc, const std::string& message) {
+    diags.push_back({stage, loc, message, {}, 2});
+}
+
+bool Diagnostics::has_errors() const {
+    return std::any_of(diags.begin(), diags.end(), [](const Diagnostic& d) { return d.severity == 1; });
+}
+
+size_t Diagnostics::error_count() const {
+    return static_cast<size_t>(std::ranges::count_if(diags, [](const Diagnostic& d) { return d.severity == 1; }));
 }
 
 std::string Diagnostics::format_one(const Diagnostic& d) const {
     std::string out = filename + ":" + std::to_string(d.loc.line) + ":" + std::to_string(d.loc.col) + ": "
-                      + d.stage + " error: " + d.message + "\n";
+                      + d.stage + (d.severity == 1 ? " error: " : " warning: ") + d.message + "\n";
     if (d.loc.line >= 1 && d.loc.line <= static_cast<int>(lines.size())) {
         // very long lines are clipped to a window around the error column
         constexpr int WINDOW = 70;

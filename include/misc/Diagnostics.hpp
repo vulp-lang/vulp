@@ -16,6 +16,7 @@ struct Diagnostic {
     SourceLoc loc;
     std::string message;
     std::optional<SourceLoc> missing_semicolon;
+    int severity = 1; // LSP: 1 error, 2 warning
 };
 
 // Collects errors from every compiler stage and renders them with a source snippet:
@@ -34,7 +35,9 @@ public:
 
     void error(const std::string& stage, SourceLoc loc, const std::string& message,
                std::optional<SourceLoc> missing_semicolon = {});
-    [[nodiscard]] bool has_errors() const { return !diags.empty(); }
+    void warning(const std::string& stage, SourceLoc loc, const std::string& message);
+    [[nodiscard]] bool has_errors() const;
+    [[nodiscard]] size_t error_count() const;
     [[nodiscard]] size_t count() const { return diags.size(); }
     [[nodiscard]] const std::vector<Diagnostic>& all() const { return diags; }
     [[nodiscard]] std::string format() const;

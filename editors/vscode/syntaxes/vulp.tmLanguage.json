@@ -57,7 +57,8 @@
     },
     "keywords": {
       "patterns": [
-        { "name": "keyword.control.vulp", "match": "\\b(?:fn|struct|if|elif|else|while|for|in|return|break|continue|TC)\\b" },
+        { "name": "keyword.control.vulp", "match": "\\b(?:fn|struct|complexity|if|elif|else|while|for|in|return|break|continue|TC)\\b" },
+        { "name": "support.function.builtin.vulp", "match": "\\bO(?=[ \\t]*\\()" },
         { "name": "support.function.builtin.vulp", "match": "\\b(?:read|print|println)\\b" },
         { "name": "support.function.builtin.vulp", "match": "(?<![.[:alnum:]_])(?:min|max|abs|exit|gcd|lcm|isqrt|modpow)(?=[ \\t]*\\()" }
       ]

@@ -225,6 +225,7 @@ namespace AST {
     };
 
     struct FnDecl {
+        enum class ComplexityStatus { None, Verified, Violation, Unknown };
         bool is_dp = false;
         std::string name;
         std::vector<Param> params;
@@ -232,6 +233,10 @@ namespace AST {
         StmtPtr body;                // BlockStmt
         Sema::FnInfo* info = nullptr;
         SourceLoc name_loc;
+        int complexity_degree = -1; // O(1) = 0, O(n^k) = k; -1 means no contract
+        SourceLoc complexity_loc;
+        ComplexityStatus complexity_status = ComplexityStatus::None;
+        std::string complexity_reason;
     };
 
     struct StructField {

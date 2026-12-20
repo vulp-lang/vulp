@@ -1,5 +1,7 @@
 #include "parser/Parser.hpp"
 
+#include <algorithm>
+
 #include "lexer/Lexer.hpp"
 
 using namespace AST;
@@ -744,6 +746,33 @@ StmtPtr Parser::parse_fn(const bool is_dp, const SourceLoc loc) {
     }
     consume(TokenType::RIGHT_PAREN, "expected ')' to close the parameter list");
     if (match(TokenType::ARROW)) fn.ret = parse_type(false, false);
+    if (match(TokenType::COMPLEXITY)) {
+        fn.complexity_loc = previous_token().loc();
+        const Token& big_o = consume(TokenType::IDENTIFIER, "expected O(1) or O(n^k) after 'complexity'");
+        if (big_o.lexeme != "O") fail("expected 'O' after 'complexity'");
+        consume(TokenType::LEFT_PAREN, "expected '(' after O");
+        if (match(TokenType::INT_LITERAL)) {
+            if (previous_token().lexeme != "1") fail("only O(1) or O(n^k) complexity contracts are supported");
+            fn.complexity_degree = 0;
+        } else {
+            const Token& variable = consume(TokenType::IDENTIFIER, "expected '1' or 'n' in complexity contract");
+            if (variable.lexeme != "n") fail("expected 'n' in polynomial complexity contract");
+            fn.complexity_degree = 1;
+            if (match(TokenType::CARET)) {
+                const Token& exponent = consume(TokenType::INT_LITERAL, "expected a positive integer exponent");
+                try {
+                    std::string digits = exponent.lexeme;
+                    digits.erase(std::remove(digits.begin(), digits.end(), '_'), digits.end());
+                    size_t parsed = 0;
+                    fn.complexity_degree = std::stoi(digits, &parsed);
+                    if (parsed != digits.size()) fail("expected a positive integer exponent");
+                }
+                catch (...) { fail("complexity exponent is too large"); }
+                if (fn.complexity_degree < 1 || fn.complexity_degree > 64) fail("complexity exponent must be between 1 and 64");
+            }
+        }
+        consume(TokenType::RIGHT_PAREN, "expected ')' after complexity contract");
+    }
     fn.body = parse_block_required("the function body");
     return make_stmt(std::move(fn), loc);
 }

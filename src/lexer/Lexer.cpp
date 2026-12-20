@@ -8,6 +8,7 @@ namespace Lexer {
         static const std::unordered_map<std::string, TokenType> table = {
             {"fn", TokenType::FN},
             {"struct", TokenType::STRUCT},
+            {"complexity", TokenType::COMPLEXITY},
             {"if", TokenType::IF},
             {"elif", TokenType::ELIF},
             {"else", TokenType::ELSE},
