@@ -2,7 +2,7 @@
   "name": "vulp",
   "displayName": "Vulp",
   "description": "Syntax highlighting and language support for Vulp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "vulp-lang",
   "repository": { "type": "git", "url": "https://github.com/vulp-lang/vulp.git", "directory": "editors/vscode" },
   "engines": { "vscode": "^1.90.0" },
