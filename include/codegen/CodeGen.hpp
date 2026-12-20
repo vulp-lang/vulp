@@ -51,7 +51,7 @@ private:
     Sema::ProgramInfo& info;
     Sema::TypeContext& types;
     llvm::LLVMContext& ctx;
-    const llvm::DataLayout& layout;
+    const llvm::DataLayout layout; // owned: callers may pass a temporary target layout
     std::unique_ptr<llvm::Module> module;
     llvm::IRBuilder<> b;
     CodeGenOptions opts;

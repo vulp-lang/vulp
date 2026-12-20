@@ -199,7 +199,20 @@ struct Document::Indexer {
         const bool sequence = type.is_sequence();
         const bool map = type.kind == Sema::TypeKind::Map;
         const bool growable = type.kind == Sema::TypeKind::Vec || type.kind == Sema::TypeKind::String;
-        if (sequence || map) add("len", {}, " -> i64");
+        const bool heap = type.kind == Sema::TypeKind::PQ;
+        if (sequence || map || heap) add("len", {}, " -> i64");
+        if (heap) {
+            const auto* value = type.val ? type.val : type.key;
+            add("empty", {}, " -> bool");
+            add("top", {}, " -> " + value->str());
+            add("priority", {}, " -> " + type.key->str());
+            if (mutable_place) {
+                std::vector<std::string> params{type.key->str() + " priority"};
+                if (type.val) params.push_back(value->str() + " value");
+                add("push", std::move(params));
+                add("pop", {}, " -> " + value->str());
+            }
+        }
         if (sequence) {
             const auto* element = type.element();
             add("back", {}, " -> " + element->str());

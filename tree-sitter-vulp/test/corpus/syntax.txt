@@ -69,3 +69,27 @@ TC: {
             left: (binary_expression left: (identifier) right: (integer))
             right: (integer))
           body: (print_statement (arguments (identifier))))))))
+
+==================
+Priority queues and integer math
+==================
+
+pq<int> heap;
+pq<u128, vec<int>> pairs;
+pairs.push(7, [1]);
+println(gcd(12, 8));
+
+---
+
+(source_file
+  (declaration
+    type: (pq_type priority: (primitive_type))
+    (declarator name: (identifier)))
+  (declaration
+    type: (pq_type priority: (named_type (identifier)) value: (vec_type element: (primitive_type)))
+    (declarator name: (identifier)))
+  (expression_statement
+    (method_call object: (identifier) method: (identifier)
+      (arguments (integer) (array (integer)))))
+  (print_statement
+    (arguments (call function: (identifier) (arguments (integer) (integer))))))

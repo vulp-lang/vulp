@@ -205,7 +205,7 @@ Array Document::completion(Position pos) const {
     for (const auto width : {8, 16, 32, 64, 128, 256}) {
         for (const auto* sign : {"i", "u"}) add({sign + std::to_string(width), 25, {}});
     }
-    for (const auto* builtin : {"min", "max", "abs", "exit"}) {
+    for (const auto* builtin : {"min", "max", "abs", "exit", "gcd", "lcm", "isqrt", "modpow"}) {
         if (!visible.contains(builtin)) add({builtin, 3, signatures_.at(builtin).front().label});
     }
     return result;
@@ -238,6 +238,10 @@ std::map<std::string, std::vector<Document::Signature>, std::less<>> Document::b
     return {
         {"min", {{"min(number a, number b, number ...)", {"number a", "number b", "number ..."}}}},
         {"max", {{"max(number a, number b, number ...)", {"number a", "number b", "number ..."}}}},
+        {"gcd", {{"gcd(integer a, integer b)", {"integer a", "integer b"}}}},
+        {"lcm", {{"lcm(integer a, integer b)", {"integer a", "integer b"}}}},
+        {"isqrt", {{"isqrt(integer n)", {"integer n"}}}},
+        {"modpow", {{"modpow(integer base, integer exponent, integer modulus)", {"integer base", "integer exponent", "integer modulus"}}}},
         {"abs", {{"abs(number value)", {"number value"}}}},
         {"exit", {{"exit(i32 code)", {"i32 code"}}}},
         {"print", {{"print(value ...)", {"value ..."}}}},
@@ -257,7 +261,8 @@ std::vector<Document::Signature> Document::signatures(const Token& callee, const
     if (const auto signature = signatures_.find(callee.lexeme); signature != signatures_.end()) {
         return signature->second;
     }
-    if (is_type_keyword(callee.type) && callee.type != TokenType::VEC && callee.type != TokenType::MAP) {
+    if (is_type_keyword(callee.type) && callee.type != TokenType::VEC && callee.type != TokenType::MAP &&
+        callee.type != TokenType::PQ) {
         return {{callee.lexeme + "(value)", {"value"}}};
     }
     return {};

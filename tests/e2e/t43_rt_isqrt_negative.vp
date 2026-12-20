@@ -1,0 +1,3 @@
+# EXPECT-EXIT: 1
+# EXPECT-STDERR: isqrt() requires a nonnegative argument
+println(isqrt(-1));

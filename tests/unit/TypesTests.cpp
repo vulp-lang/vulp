@@ -96,3 +96,16 @@ TEST_CASE("types: classification helpers") {
     CHECK(t.vec_of(t.int_t)->element() == t.int_t);
     CHECK(!t.map_of(t.int_t, t.int_t)->is_sequence());
 }
+
+TEST_CASE("types: priority queues intern priority and optional payload types") {
+    TypeContext t;
+    const Type* scalar = t.pq_of(t.int_t, nullptr);
+    const Type* paired = t.pq_of(t.int_t, t.string_t);
+    CHECK(scalar == t.pq_of(t.int_t, nullptr));
+    CHECK(scalar != paired);
+    CHECK(paired == t.pq_of(t.int_t, t.string_t));
+    CHECK_EQ(scalar->str(), std::string("pq<i64>"));
+    CHECK_EQ(paired->mangle(), std::string("pq.i64.string"));
+    CHECK(!paired->is_trivial());
+    CHECK(!scalar->is_sequence());
+}

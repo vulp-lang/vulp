@@ -1,0 +1,3 @@
+# EXPECT-EXIT: 1
+# EXPECT-STDERR: top() on an empty pq<i64, string>
+pq<int, string> q; q.top();

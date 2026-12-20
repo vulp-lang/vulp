@@ -2,6 +2,9 @@
 #include "vulp_runtime.h"
 
 #include <cstring>
+#include <random>
+#include <llvm/ADT/APInt.h>
+#include <llvm/ADT/ArrayRef.h>
 
 __extension__ typedef __int128 vulp_i128;
 __extension__ typedef unsigned __int128 vulp_u128;
@@ -434,4 +437,64 @@ namespace {
 
 TEST_CASE("runtime: vulp_rt_start runs on a large stack and returns the exit code") {
     CHECK_EQ(vulp_rt_start(deep_entry), 3);
+}
+
+TEST_CASE("runtime: heap preserves entries and orders negative and duplicate priorities") {
+    struct Entry { int64_t priority; int64_t value; };
+    VulpVec heap{};
+    for (Entry entry : {Entry{5, 10}, Entry{-8, 20}, Entry{5, 30}, Entry{0, 40}}) {
+        vulp_heap_push(&heap, &entry, sizeof(Entry), sizeof(int64_t), 1);
+    }
+    int64_t expected[] = {-8, 0, 5, 5};
+    int64_t sum = 0;
+    for (int64_t priority : expected) {
+        Entry root;
+        std::memcpy(&root, heap.data, sizeof(root));
+        CHECK_EQ(root.priority, priority);
+        sum += root.value;
+        vulp_heap_pop(&heap, sizeof(Entry), sizeof(int64_t), 1);
+    }
+    CHECK_EQ(heap.len, 0);
+    CHECK_EQ(sum, 100);
+    vulp_rt_free(heap.data);
+}
+
+TEST_CASE("runtime: unsigned math agrees with widened LLVM integer arithmetic at every width") {
+    std::mt19937_64 rng(2026);
+    for (unsigned bits : {8, 16, 32, 64, 128, 256}) {
+        for (int trial = 0; trial < 24; ++trial) {
+            uint64_t aw[4], bw[4], cw[4];
+            for (int i = 0; i < 4; ++i) {
+                aw[i] = rng(); bw[i] = rng(); cw[i] = rng();
+            }
+            cw[0] |= 1;
+            const llvm::APInt a(bits, llvm::ArrayRef<uint64_t>(aw, (bits + 63) / 64));
+            const llvm::APInt b(bits, llvm::ArrayRef<uint64_t>(bw, (bits + 63) / 64));
+            const llvm::APInt c(bits, llvm::ArrayRef<uint64_t>(cw, (bits + 63) / 64));
+            const auto calc = [&](int op) {
+                uint64_t out[4]{};
+                vulp_math(out, aw, bw, cw, bits, 0, op, 0);
+                return llvm::APInt(bits, llvm::ArrayRef<uint64_t>(out, (bits + 63) / 64));
+            };
+            llvm::APInt x = a, y = b;
+            while (!y.isZero()) {
+                const auto rem = x.urem(y);
+                x = y;
+                y = rem;
+            }
+            CHECK(calc(VULP_MATH_GCD) == x);
+            const auto r = calc(VULP_MATH_ISQRT).zext(512);
+            const auto next = r + 1;
+            CHECK((r * r).ule(a.zext(512)));
+            CHECK((next * next).ugt(a.zext(512)));
+            llvm::APInt mod = c.zext(512), base = a.zext(512).urem(mod);
+            llvm::APInt power = b, result = llvm::APInt(512, 1).urem(mod);
+            while (!power.isZero()) {
+                if (power[0]) result = (result * base).urem(mod);
+                power = power.lshr(1);
+                base = (base * base).urem(mod);
+            }
+            CHECK(calc(VULP_MATH_MODPOW) == result.trunc(bits));
+        }
+    }
 }

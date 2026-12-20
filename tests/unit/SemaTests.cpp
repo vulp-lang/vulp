@@ -445,3 +445,20 @@ TEST_CASE("sema: dp caches reset per testcase only when globals are read") {
     // locals of a dp function may be mutated freely
     CHECK(ok("dp fn f(int n) -> int { vec<int> v; v.push(n); int s = 0; for x in v: s += x; return s; }"));
 }
+
+TEST_CASE("sema: priority queues preserve types and require a mutable receiver for mutation") {
+    CHECK(ok("pq<u128, vec<int>> q; q.push(1, [2]); vec<int> v = q.pop();"));
+    CHECK_EQ(last("pq<u256, string> q; q.priority();"), std::string("(method q:pq<u256, string> priority):u256"));
+    CHECK_CONTAINS(errors("fn make() -> pq<int> { pq<int> q; return q; } make().pop();"), "variable");
+    CHECK_CONTAINS(errors("pq<int> q; q[0];"), "index");
+    CHECK_CONTAINS(errors("pq<int> q; for x in q: println(x);"), "iter");
+    CHECK_CONTAINS(errors("pq<int> q; dp fn f(int x) -> int { q.push(x); return x; }"), "global");
+}
+
+TEST_CASE("sema: math builtins keep a uniform integer type and reject invalid arguments") {
+    CHECK_EQ(last("u128 x; gcd(x, 2);"), std::string("(call gcd x:u128 2:u128):u128"));
+    CHECK(ok("i8 x; i8 y = isqrt(x);"));
+    CHECK_CONTAINS(errors("u8 a; i8 b; gcd(a, b);"), "same type");
+    CHECK_CONTAINS(errors("u8 a; modpow(a, -1, 5);"), "does not fit");
+    CHECK_CONTAINS(errors("fn gcd(int a, int b) -> int { return a; }"), "builtin");
+}

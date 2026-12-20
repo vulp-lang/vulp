@@ -540,6 +540,13 @@ namespace {
 
     // Compare fixed-width little-endian priorities using their declared signedness.
     bool heap_less(const char* a, const char* b, int32_t bytes, bool sign) {
+        if (bytes == 8) {
+            uint64_t lhs, rhs;
+            std::memcpy(&lhs, a, sizeof(lhs));
+            std::memcpy(&rhs, b, sizeof(rhs));
+            const uint64_t sign_bit = sign ? uint64_t{1} << 63 : 0;
+            return (lhs ^ sign_bit) < (rhs ^ sign_bit);
+        }
         const auto* lhs = reinterpret_cast<const unsigned char*>(a);
         const auto* rhs = reinterpret_cast<const unsigned char*>(b);
         if (sign && ((lhs[bytes - 1] ^ rhs[bytes - 1]) & 0x80))
@@ -946,23 +953,25 @@ void vulp_vec_clone(VulpVec* dst, const VulpVec* src, const int64_t elem_size) {
 }
 
 void vulp_heap_push(VulpVec* v, const void* entry, int64_t size, int32_t bytes, int32_t sign) {
-    std::memcpy(vulp_vec_push_slot(v, size), entry, static_cast<size_t>(size));
+    const auto* item = static_cast<const char*>(entry);
+    vulp_vec_push_slot(v, size);
     int64_t i = v->len - 1;
+    // Move parents down into the hole until the new entry can be placed.
     while (i > 0) {
         const int64_t parent = (i - 1) / 2;
-        char* child = v->data + i * size;
         char* above = v->data + parent * size;
-        if (!heap_less(child, above, bytes, sign)) break;
-        std::swap_ranges(child, child + size, above);
+        if (!heap_less(item, above, bytes, sign)) break;
+        std::memcpy(v->data + i * size, above, static_cast<size_t>(size));
         i = parent;
     }
+    std::memcpy(v->data + i * size, item, static_cast<size_t>(size));
 }
 
 void vulp_heap_pop(VulpVec* v, int64_t size, int32_t bytes, int32_t sign) {
     // The compiler has already loaded the root and transferred its ownership.
     --v->len;
     if (!v->len) return;
-    std::memcpy(v->data, v->data + v->len * size, static_cast<size_t>(size));
+    const char* last = v->data + v->len * size;
     int64_t i = 0;
     while (i < v->len / 2) {
         int64_t child = i * 2 + 1;
@@ -971,11 +980,11 @@ void vulp_heap_pop(VulpVec* v, int64_t size, int32_t bytes, int32_t sign) {
             ++child;
             next += size;
         }
-        char* parent = v->data + i * size;
-        if (!heap_less(next, parent, bytes, sign)) break;
-        std::swap_ranges(parent, parent + size, next);
+        if (!heap_less(next, last, bytes, sign)) break;
+        std::memcpy(v->data + i * size, next, static_cast<size_t>(size));
         i = child;
     }
+    std::memcpy(v->data + i * size, last, static_cast<size_t>(size));
 }
 
 void vulp_str_from_bytes(VulpVec* dst, const char* p, const int64_t len) {

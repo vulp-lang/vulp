@@ -1,0 +1,3 @@
+# EXPECT-EXIT: 1
+# EXPECT-STDERR: lcm() result overflows integer type
+u256 x = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff; println(lcm(x, 2));
